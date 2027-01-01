@@ -1,74 +1,154 @@
 {
   "repository": "GromfrogRyan/RevolutionAPI-Python",
   "language": "Python",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "documentation": "https://api.revolutionpos.co.uk/docs",
-  "api_version": "1.2.0",
-  "contract_sha256": "4997c84a6b6991b728fbbb41adfd2a0a946c67ab892f365fd9a7a8415880254d",
+  "api_version": "1.3.0",
+  "contract_sha256": "b661cf372b74c0aac57a44d2ed60ac0f07be4ee85929253d1d7000d8845e2426",
   "operations": {
     "listProducts": {
       "request": "GET /v1/products",
-      "method": "list_products"
+      "method": "list_products",
+      "sandbox_path": "/v1/sandbox/products",
+      "sandbox_method": "call_api"
+    },
+    "createProduct": {
+      "request": "POST /v1/products",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/products",
+      "sandbox_method": "call_api"
     },
     "getProduct": {
       "request": "GET /v1/products/{id}",
-      "method": "get_product"
+      "method": "get_product",
+      "sandbox_path": "/v1/sandbox/products/{id}",
+      "sandbox_method": "call_api"
+    },
+    "updateProduct": {
+      "request": "PATCH /v1/products/{id}",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/products/{id}",
+      "sandbox_method": "call_api"
     },
     "listStockLevels": {
       "request": "GET /v1/stock",
-      "method": "list_stock_levels"
+      "method": "list_stock_levels",
+      "sandbox_path": "/v1/sandbox/stock",
+      "sandbox_method": "call_api"
     },
     "getStockLevel": {
       "request": "GET /v1/stock/{id}",
-      "method": "get_stock_level"
+      "method": "get_stock_level",
+      "sandbox_path": "/v1/sandbox/stock/{id}",
+      "sandbox_method": "call_api"
     },
     "listSales": {
       "request": "GET /v1/sales",
-      "method": "list_sales"
+      "method": "list_sales",
+      "sandbox_path": "/v1/sandbox/sales",
+      "sandbox_method": "call_api"
     },
     "getSale": {
       "request": "GET /v1/sales/{id}",
-      "method": "get_sale"
+      "method": "get_sale",
+      "sandbox_path": "/v1/sandbox/sales/{id}",
+      "sandbox_method": "call_api"
     },
     "listTransactions": {
       "request": "GET /v1/transactions",
-      "method": "list_transactions"
+      "method": "list_transactions",
+      "sandbox_path": "/v1/sandbox/transactions",
+      "sandbox_method": "call_api"
     },
     "getTransaction": {
       "request": "GET /v1/transactions/{id}",
-      "method": "get_transaction"
+      "method": "get_transaction",
+      "sandbox_path": "/v1/sandbox/transactions/{id}",
+      "sandbox_method": "call_api"
     },
     "listRecipes": {
       "request": "GET /v1/recipes",
-      "method": "list_recipes"
+      "method": "list_recipes",
+      "sandbox_path": "/v1/sandbox/recipes",
+      "sandbox_method": "call_api"
     },
     "getRecipe": {
       "request": "GET /v1/recipes/{id}",
-      "method": "get_recipe"
+      "method": "get_recipe",
+      "sandbox_path": "/v1/sandbox/recipes/{id}",
+      "sandbox_method": "call_api"
     },
     "listCustomers": {
       "request": "GET /v1/customers",
-      "method": "list_customers"
+      "method": "list_customers",
+      "sandbox_path": "/v1/sandbox/customers",
+      "sandbox_method": "call_api"
+    },
+    "createCustomer": {
+      "request": "POST /v1/customers",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/customers",
+      "sandbox_method": "call_api"
     },
     "getCustomer": {
       "request": "GET /v1/customers/{id}",
-      "method": "get_customer"
+      "method": "get_customer",
+      "sandbox_path": "/v1/sandbox/customers/{id}",
+      "sandbox_method": "call_api"
+    },
+    "updateCustomer": {
+      "request": "PATCH /v1/customers/{id}",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/customers/{id}",
+      "sandbox_method": "call_api"
     },
     "listOrders": {
       "request": "GET /v1/orders",
-      "method": "list_orders"
+      "method": "list_orders",
+      "sandbox_path": "/v1/sandbox/orders",
+      "sandbox_method": "call_api"
+    },
+    "createOrder": {
+      "request": "POST /v1/orders",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/orders",
+      "sandbox_method": "call_api"
     },
     "getOrder": {
       "request": "GET /v1/orders/{id}",
-      "method": "get_order"
+      "method": "get_order",
+      "sandbox_path": "/v1/sandbox/orders/{id}",
+      "sandbox_method": "call_api"
+    },
+    "updateOrder": {
+      "request": "PATCH /v1/orders/{id}",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/orders/{id}",
+      "sandbox_method": "call_api"
     },
     "listPromotions": {
       "request": "GET /v1/promotions",
-      "method": "list_promotions"
+      "method": "list_promotions",
+      "sandbox_path": "/v1/sandbox/promotions",
+      "sandbox_method": "call_api"
+    },
+    "createPromotion": {
+      "request": "POST /v1/promotions",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/promotions",
+      "sandbox_method": "call_api"
     },
     "getPromotion": {
       "request": "GET /v1/promotions/{id}",
-      "method": "get_promotion"
+      "method": "get_promotion",
+      "sandbox_path": "/v1/sandbox/promotions/{id}",
+      "sandbox_method": "call_api"
+    },
+    "updatePromotion": {
+      "request": "PATCH /v1/promotions/{id}",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/promotions/{id}",
+      "sandbox_method": "call_api"
     },
     "submitEvent": {
       "request": "POST /v1/webhooks",
@@ -77,6 +157,452 @@
     "getStatus": {
       "request": "GET /v1/status",
       "method": "get_status"
+    },
+    "listShop": {
+      "request": "GET /v1/shop",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/shop",
+      "sandbox_method": "call_api"
+    },
+    "getShop": {
+      "request": "GET /v1/shop/{id}",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/shop/{id}",
+      "sandbox_method": "call_api"
+    },
+    "listCategories": {
+      "request": "GET /v1/categories",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/categories",
+      "sandbox_method": "call_api"
+    },
+    "getCategory": {
+      "request": "GET /v1/categories/{id}",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/categories/{id}",
+      "sandbox_method": "call_api"
+    },
+    "listImages": {
+      "request": "GET /v1/images",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/images",
+      "sandbox_method": "call_api"
+    },
+    "createImage": {
+      "request": "POST /v1/images",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/images",
+      "sandbox_method": "call_api"
+    },
+    "getImage": {
+      "request": "GET /v1/images/{id}",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/images/{id}",
+      "sandbox_method": "call_api"
+    },
+    "listBundles": {
+      "request": "GET /v1/bundles",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/bundles",
+      "sandbox_method": "call_api"
+    },
+    "getBundle": {
+      "request": "GET /v1/bundles/{id}",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/bundles/{id}",
+      "sandbox_method": "call_api"
+    },
+    "listIngredients": {
+      "request": "GET /v1/ingredients",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/ingredients",
+      "sandbox_method": "call_api"
+    },
+    "getIngredient": {
+      "request": "GET /v1/ingredients/{id}",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/ingredients/{id}",
+      "sandbox_method": "call_api"
+    },
+    "listSuppliers": {
+      "request": "GET /v1/suppliers",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/suppliers",
+      "sandbox_method": "call_api"
+    },
+    "getSupplier": {
+      "request": "GET /v1/suppliers/{id}",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/suppliers/{id}",
+      "sandbox_method": "call_api"
+    },
+    "listPurchaseOrders": {
+      "request": "GET /v1/purchase-orders",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/purchase-orders",
+      "sandbox_method": "call_api"
+    },
+    "createPurchaseOrder": {
+      "request": "POST /v1/purchase-orders",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/purchase-orders",
+      "sandbox_method": "call_api"
+    },
+    "getPurchaseOrder": {
+      "request": "GET /v1/purchase-orders/{id}",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/purchase-orders/{id}",
+      "sandbox_method": "call_api"
+    },
+    "listRefunds": {
+      "request": "GET /v1/refunds",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/refunds",
+      "sandbox_method": "call_api"
+    },
+    "getRefund": {
+      "request": "GET /v1/refunds/{id}",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/refunds/{id}",
+      "sandbox_method": "call_api"
+    },
+    "listVoids": {
+      "request": "GET /v1/voids",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/voids",
+      "sandbox_method": "call_api"
+    },
+    "getVoid": {
+      "request": "GET /v1/voids/{id}",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/voids/{id}",
+      "sandbox_method": "call_api"
+    },
+    "listStockMovements": {
+      "request": "GET /v1/stock-movements",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/stock-movements",
+      "sandbox_method": "call_api"
+    },
+    "getStockMovement": {
+      "request": "GET /v1/stock-movements/{id}",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/stock-movements/{id}",
+      "sandbox_method": "call_api"
+    },
+    "listVatRates": {
+      "request": "GET /v1/vat-rates",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/vat-rates",
+      "sandbox_method": "call_api"
+    },
+    "getVatRate": {
+      "request": "GET /v1/vat-rates/{id}",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/vat-rates/{id}",
+      "sandbox_method": "call_api"
+    },
+    "listBookings": {
+      "request": "GET /v1/bookings",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/bookings",
+      "sandbox_method": "call_api"
+    },
+    "createBooking": {
+      "request": "POST /v1/bookings",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/bookings",
+      "sandbox_method": "call_api"
+    },
+    "getBooking": {
+      "request": "GET /v1/bookings/{id}",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/bookings/{id}",
+      "sandbox_method": "call_api"
+    },
+    "listBookingAvailability": {
+      "request": "GET /v1/booking-availability",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/booking-availability",
+      "sandbox_method": "call_api"
+    },
+    "getBookingSlot": {
+      "request": "GET /v1/booking-availability/{id}",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/booking-availability/{id}",
+      "sandbox_method": "call_api"
+    },
+    "listTables": {
+      "request": "GET /v1/tables",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/tables",
+      "sandbox_method": "call_api"
+    },
+    "getTable": {
+      "request": "GET /v1/tables/{id}",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/tables/{id}",
+      "sandbox_method": "call_api"
+    },
+    "listTabs": {
+      "request": "GET /v1/tabs",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/tabs",
+      "sandbox_method": "call_api"
+    },
+    "getTab": {
+      "request": "GET /v1/tabs/{id}",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/tabs/{id}",
+      "sandbox_method": "call_api"
+    },
+    "listLoyalty": {
+      "request": "GET /v1/loyalty",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/loyalty",
+      "sandbox_method": "call_api"
+    },
+    "getLoyaltyBalance": {
+      "request": "GET /v1/loyalty/{id}",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/loyalty/{id}",
+      "sandbox_method": "call_api"
+    },
+    "listLoyaltyOffers": {
+      "request": "GET /v1/loyalty-offers",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/loyalty-offers",
+      "sandbox_method": "call_api"
+    },
+    "getLoyaltyOffer": {
+      "request": "GET /v1/loyalty-offers/{id}",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/loyalty-offers/{id}",
+      "sandbox_method": "call_api"
+    },
+    "listGiftCards": {
+      "request": "GET /v1/gift-cards",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/gift-cards",
+      "sandbox_method": "call_api"
+    },
+    "getGiftCard": {
+      "request": "GET /v1/gift-cards/{id}",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/gift-cards/{id}",
+      "sandbox_method": "call_api"
+    },
+    "listRotas": {
+      "request": "GET /v1/rotas",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/rotas",
+      "sandbox_method": "call_api"
+    },
+    "getRota": {
+      "request": "GET /v1/rotas/{id}",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/rotas/{id}",
+      "sandbox_method": "call_api"
+    },
+    "listAttendance": {
+      "request": "GET /v1/attendance",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/attendance",
+      "sandbox_method": "call_api"
+    },
+    "getAttendanceEntry": {
+      "request": "GET /v1/attendance/{id}",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/attendance/{id}",
+      "sandbox_method": "call_api"
+    },
+    "listProduction": {
+      "request": "GET /v1/production",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/production",
+      "sandbox_method": "call_api"
+    },
+    "getProductionEntry": {
+      "request": "GET /v1/production/{id}",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/production/{id}",
+      "sandbox_method": "call_api"
+    },
+    "listHaccp": {
+      "request": "GET /v1/haccp",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/haccp",
+      "sandbox_method": "call_api"
+    },
+    "getHaccpCheck": {
+      "request": "GET /v1/haccp/{id}",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/haccp/{id}",
+      "sandbox_method": "call_api"
+    },
+    "listLabels": {
+      "request": "GET /v1/labels",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/labels",
+      "sandbox_method": "call_api"
+    },
+    "getLabel": {
+      "request": "GET /v1/labels/{id}",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/labels/{id}",
+      "sandbox_method": "call_api"
+    },
+    "listSignage": {
+      "request": "GET /v1/signage",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/signage",
+      "sandbox_method": "call_api"
+    },
+    "getSignageScreen": {
+      "request": "GET /v1/signage/{id}",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/signage/{id}",
+      "sandbox_method": "call_api"
+    },
+    "listMenus": {
+      "request": "GET /v1/menus",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/menus",
+      "sandbox_method": "call_api"
+    },
+    "getMenu": {
+      "request": "GET /v1/menus/{id}",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/menus/{id}",
+      "sandbox_method": "call_api"
+    },
+    "listQuotes": {
+      "request": "GET /v1/quotes",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/quotes",
+      "sandbox_method": "call_api"
+    },
+    "getQuote": {
+      "request": "GET /v1/quotes/{id}",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/quotes/{id}",
+      "sandbox_method": "call_api"
+    },
+    "listSalesOrders": {
+      "request": "GET /v1/sales-orders",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/sales-orders",
+      "sandbox_method": "call_api"
+    },
+    "getSalesOrder": {
+      "request": "GET /v1/sales-orders/{id}",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/sales-orders/{id}",
+      "sandbox_method": "call_api"
+    },
+    "listInvoices": {
+      "request": "GET /v1/invoices",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/invoices",
+      "sandbox_method": "call_api"
+    },
+    "getInvoice": {
+      "request": "GET /v1/invoices/{id}",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/invoices/{id}",
+      "sandbox_method": "call_api"
+    },
+    "listPreorders": {
+      "request": "GET /v1/preorders",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/preorders",
+      "sandbox_method": "call_api"
+    },
+    "createPreorder": {
+      "request": "POST /v1/preorders",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/preorders",
+      "sandbox_method": "call_api"
+    },
+    "getPreorder": {
+      "request": "GET /v1/preorders/{id}",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/preorders/{id}",
+      "sandbox_method": "call_api"
+    },
+    "updatePreorder": {
+      "request": "PATCH /v1/preorders/{id}",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/preorders/{id}",
+      "sandbox_method": "call_api"
+    },
+    "listReservations": {
+      "request": "GET /v1/reservations",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/reservations",
+      "sandbox_method": "call_api"
+    },
+    "createReservation": {
+      "request": "POST /v1/reservations",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/reservations",
+      "sandbox_method": "call_api"
+    },
+    "getReservation": {
+      "request": "GET /v1/reservations/{id}",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/reservations/{id}",
+      "sandbox_method": "call_api"
+    },
+    "updateReservation": {
+      "request": "PATCH /v1/reservations/{id}",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/reservations/{id}",
+      "sandbox_method": "call_api"
+    },
+    "getKey": {
+      "request": "GET /v1/key",
+      "method": "call_api"
+    },
+    "quoteBasket": {
+      "request": "POST /v1/quote",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/quote",
+      "sandbox_method": "call_api"
+    },
+    "createDeliverie": {
+      "request": "POST /v1/deliveries",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/deliveries",
+      "sandbox_method": "call_api"
+    },
+    "createStockAdjustment": {
+      "request": "POST /v1/stock-adjustments",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/stock-adjustments",
+      "sandbox_method": "call_api"
+    },
+    "createLoyaltyRedemption": {
+      "request": "POST /v1/loyalty-redemptions",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/loyalty-redemptions",
+      "sandbox_method": "call_api"
+    },
+    "createGiftCardRedemption": {
+      "request": "POST /v1/gift-card-redemptions",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/gift-card-redemptions",
+      "sandbox_method": "call_api"
+    },
+    "resetSandbox": {
+      "request": "POST /v1/sandbox/reset",
+      "method": "call_api"
+    },
+    "createMenuPublication": {
+      "request": "POST /v1/menu-publications",
+      "method": "call_api",
+      "sandbox_path": "/v1/sandbox/menu-publications",
+      "sandbox_method": "call_api"
     }
   }
 }

@@ -22,6 +22,23 @@ class ClientTests(unittest.TestCase):
         self.connection.getresponse.return_value = response
         return response
 
+    def test_api_operations(self):
+        self.respond({"data": [], "total": 0})
+        result = self.client.call_api("GET", "categories", {"fields": "id,name", "page": 2})
+        self.assertEqual(result["total"], 0)
+        self.assertEqual(self.connection.request.call_args.args[1], "/v1/categories?fields=id%2Cname&page=2")
+        self.respond({"data": {"id": 4}}, 201)
+        for method, resource in [("POST", "sandbox/customers"), ("PATCH", "sandbox/customers/4")]:
+            self.client.call_api(method, resource, {}, {"name": "Test"}, "customer-041")
+            verb, path, body, headers = self.connection.request.call_args.args
+            self.assertEqual((verb, path, json.loads(body)), (method, "/v1/" + resource, {"name": "Test"}))
+            self.assertEqual(headers["Idempotency-Key"], "customer-041")
+        for args in [("GET", "../customers"), ("GET", "https://example.com"),
+                     ("POST", "customers", {}, {}), ("PATCH", "products/2", {}, {}, "x\nheader: bad")]:
+            with self.assertRaises(ValueError):
+                self.client.call_api(*args)
+        self.assertEqual(self.connection.request.call_count, 3)
+
     def test_public_status(self):
         self.respond({"service": "RevolutionAPI", "version": 1})
         for api in [self.client, Client()]:

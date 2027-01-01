@@ -26,7 +26,19 @@ jobs:
           jq -e --arg repo "$GITHUB_REPOSITORY" --arg tag "$GITHUB_REF_NAME" \
             '.repository == $repo and ("v" + .version) == $tag' sdk.json >/dev/null
           test "$(sha256sum openapi.json | cut -d' ' -f1)" = "$(jq -r .contract_sha256 sdk.json)"
+          jq -e --slurpfile spec openapi.json '
+            .operations as $ops |
+            [$spec[0].paths | to_entries[] | .key as $path | .value | to_entries[]
+              | select(.key | test("^(get|post|patch|put|delete|options|head|trace)$"))
+              | {id: .value.operationId, request: ((.key | ascii_upcase) + " " + $path),
+                 sandbox: .value["x-sandbox-path"]}] as $routes |
+            .api_version == $spec[0].info.version and
+            ($routes | length) == ($ops | length) and
+            all($routes[]; $ops[.id].request == .request and
+              ($ops[.id].method | type == "string" and length > 0) and
+              $ops[.id].sandbox_path == .sandbox)
+          ' sdk.json >/dev/null
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)" = "$GITHUB_SHA"
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "RevolutionAPI for $(jq -r .language sdk.json) $GITHUB_REF_NAME" \
-            --notes "Download the source archive and follow the README for setup, examples and tests. Includes the versioned OpenAPI contract and client methods for all v1 calls, including filtered lists, individual record lookups and expanded catalogue details. [API documentation](https://api.revolutionpos.co.uk/docs#sdks)."
+            --notes "Download the source archive and follow the README for setup, examples and tests. Includes the versioned OpenAPI contract, operation map and examples for selective reads and sandbox writes. [API documentation](https://api.revolutionpos.co.uk/docs#sdks)."

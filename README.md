@@ -9,7 +9,7 @@ Read shop data and submit events from Python 3.10 or later using the standard li
 Install the release from GitHub in your virtual environment. Git must have access to the repository.
 
 ```sh
-python -m pip install 'git+https://github.com/GromfrogRyan/RevolutionAPI-Python.git@v1.2.0'
+python -m pip install 'git+https://github.com/GromfrogRyan/RevolutionAPI-Python.git@v1.3.0'
 ```
 
 Check the public service first. This call never sends a key.
@@ -36,7 +36,20 @@ except RevolutionError as error:
     print(error.status, error.retry_after)
 ```
 
-## Find Records in v1.2.0
+## Query Categories and Try a Sandbox Write
+
+Reuse the authenticated client above with the categories and sandbox permissions. The first call reads real category IDs and names with pagination totals. The second creates a fictional customer in the key's sandbox. To use sample data throughout, change `categories` to `sandbox/categories` in the first call.
+
+```python
+categories = api.call_api("GET", "categories", {"fields": "id,name", "meta": "true"})
+created = api.call_api("POST", "sandbox/customers", {}, {"name": "Example"}, "customer-041")
+```
+
+Pass a path relative to `/v1/`, such as `products/42`. GET accepts unencoded query values. Use `page` and `per_page` to paginate, `sort` with `order` for sorting and comma-separated `fields` or `ids` to select records. For products, `include=stock,images,promotions` needs the corresponding permissions on live data. The response preserves the full JSON envelope. See the [operation list](sdk.json) and [API documentation](https://api.revolutionpos.co.uk/docs) for supported parameters.
+
+For POST and PATCH, leave the query empty and send a JSON object. Give each new write a unique `Idempotency-Key` of 8–100 ASCII letters, digits or `._:-`. Retry the same path and method with the same key and identical JSON bytes. Reusing the key for a different request returns HTTP 409. The JSON limit is 128 KiB, or 3 MiB for image uploads including base64. Quotes require no idempotency key. Keep using the event helper for incoming events.
+
+## Find Records in v1.3.0
 
 Pass filters as a dictionary after the page number. The page argument still defaults to 1. Use the same client as above and replace the sample filters with values from your shop.
 

@@ -152,6 +152,49 @@ class Client:
             raise RevolutionError("Unexpected page format.")
         return result
 
+    def call_api(
+        self, method: str, resource: str, query: Filters | None = None,
+        body: dict[str, Any] | None = None, idempotency_key: str | None = None,
+    ) -> dict[str, Any]:
+        """Return the entire JSON object for a v1 resource, including sandbox calls."""
+        if method not in ("GET", "POST", "PATCH") or not isinstance(resource, str) or not re.fullmatch(
+            r"(?:sandbox/)?[a-z][a-z0-9-]*(?:/[1-9][0-9]{0,18})?", resource
+        ):
+            raise ValueError("Use a supported method and a relative API resource.")
+        params: dict[str, str | int] = {}
+        if query is not None:
+            if not isinstance(query, Mapping):
+                raise ValueError("Expected a query mapping.")
+            for name, value in query.items():
+                if (not isinstance(name, str) or not re.fullmatch("[a-z][a-z0-9_]*", name)
+                        or type(value) not in (str, int, bool)):
+                    raise ValueError("Invalid query parameter.")
+                params[name] = int(value) if isinstance(value, bool) else value
+        if resource == "status" and (method != "GET" or params):
+            raise ValueError("Use GET status without parameters.")
+        payload = None
+        if method == "GET":
+            if body is not None or idempotency_key is not None:
+                raise ValueError("GET does not take a body or idempotency key.")
+        else:
+            if not isinstance(body, dict):
+                raise ValueError("A JSON object is required.")
+            if params:
+                raise ValueError("Only GET accepts query parameters.")
+            target = resource.removeprefix("sandbox/")
+            if idempotency_key is not None or target != "quote":
+                if not isinstance(idempotency_key, str) or not re.fullmatch("[A-Za-z0-9_.:-]{8,100}", idempotency_key):
+                    raise ValueError("Supply an idempotency key for writes.")
+            try:
+                payload = json.dumps(body, allow_nan=False, ensure_ascii=False, separators=(",", ":")).encode()
+            except (TypeError, ValueError, RecursionError):
+                raise ValueError("Body must be valid JSON.") from None
+            if len(payload) > (3145728 if target == "images" else 131072):
+                raise ValueError("Request exceeds the body limit.")
+        if params:
+            resource += "?" + urlencode(params, quote_via=quote)
+        return self._request(resource, payload, method, idempotency_key)
+
     def submit_event(
         self, event_id: str, event_type: str, data: dict[str, Any] | list[Any]
     ) -> dict[str, Any]:
@@ -175,8 +218,11 @@ class Client:
             raise RevolutionError("Unexpected event acknowledgement.")
         return result
 
-    def _request(self, path: str, body: bytes | None = None) -> dict[str, Any]:
+    def _request(self, path: str, body: bytes | None = None, method: str | None = None,
+                 idempotency_key: str | None = None) -> dict[str, Any]:
         headers = {"Accept": "application/json"}
+        if idempotency_key:
+            headers["Idempotency-Key"] = idempotency_key
         if path != "status":
             if not self._key:
                 raise ValueError("A shop key is required.")
@@ -187,10 +233,10 @@ class Client:
         # HTTPSConnection checks server certificates and does not follow redirects.
         conn = HTTPSConnection(_HOST, timeout=self._timeout)
         try:
-            conn.request("POST" if body else "GET", "/v1/" + path, body, headers)
+            conn.request(method or ("POST" if body else "GET"), "/v1/" + path, body, headers)
             response = conn.getresponse()
             status = response.status
-            if status != 200 and not (body is not None and status == 202):
+            if status != 200 and not (body is not None and status in (201, 202)):
                 wait = response.getheader("Retry-After") or ""
                 delay = int(wait) if re.fullmatch(r"[0-9]{1,10}", wait) else None
                 raise RevolutionError(f"RevolutionAPI returned HTTP {status}", status, delay or None)
