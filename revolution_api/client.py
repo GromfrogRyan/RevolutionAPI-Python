@@ -4,11 +4,21 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Mapping
 from http.client import HTTPException, HTTPSConnection
 from typing import Any
+from urllib.parse import quote, urlencode
+
+Filters = Mapping[str, str | int | bool]
 
 _HOST = "api.revolutionpos.co.uk"
 _EVENT_FIELD = re.compile(r"[A-Za-z0-9_.:-]{1,80}")
+
+
+def _valid_version(result: dict[str, Any], resource: str) -> bool:
+    if resource not in ("products", "stock"):
+        return True
+    return "version" in result and (result["version"] is None or type(result["version"]) is int)
 
 
 def _check_depth(value: Any, depth: int = 1) -> None:
@@ -47,52 +57,97 @@ class Client:
             raise RevolutionError("Unexpected service status.")
         return result
 
-    def list_products(self, page: int = 1) -> dict[str, Any]:
+    def list_products(self, page: int = 1, filters: Filters | None = None) -> dict[str, Any]:
         """Fetch one page of published offers including catalogue version."""
-        return self._list("products", page)
+        return self._list("products", page, filters)
 
-    def list_sales(self, page: int = 1) -> dict[str, Any]:
+    def get_product(self, record_id: int) -> dict[str, Any]:
+        return self._get("products", record_id)
+
+    def list_sales(self, page: int = 1, filters: Filters | None = None) -> dict[str, Any]:
         """Fetch one page of paid sale lines."""
-        return self._list("sales", page)
+        return self._list("sales", page, filters)
 
-    def list_transactions(self, page: int = 1) -> dict[str, Any]:
+    def get_sale(self, record_id: int) -> dict[str, Any]:
+        return self._get("sales", record_id)
+
+    def list_transactions(self, page: int = 1, filters: Filters | None = None) -> dict[str, Any]:
         """Fetch one page of original paid transactions."""
-        return self._list("transactions", page)
+        return self._list("transactions", page, filters)
 
-    def list_recipes(self, page: int = 1) -> dict[str, Any]:
+    def get_transaction(self, record_id: int) -> dict[str, Any]:
+        return self._get("transactions", record_id)
+
+    def list_recipes(self, page: int = 1, filters: Filters | None = None) -> dict[str, Any]:
         """Fetch one page of recipes with ingredients."""
-        return self._list("recipes", page)
+        return self._list("recipes", page, filters)
 
-    def list_customers(self, page: int = 1) -> dict[str, Any]:
+    def get_recipe(self, record_id: int) -> dict[str, Any]:
+        return self._get("recipes", record_id)
+
+    def list_customers(self, page: int = 1, filters: Filters | None = None) -> dict[str, Any]:
         """Fetch one page of shop customers including contact information."""
-        return self._list("customers", page)
+        return self._list("customers", page, filters)
 
-    def list_stock_levels(self, page: int = 1) -> dict[str, Any]:
+    def get_customer(self, record_id: int) -> dict[str, Any]:
+        return self._get("customers", record_id)
+
+    def list_stock_levels(self, page: int = 1, filters: Filters | None = None) -> dict[str, Any]:
         """Fetch one page of stock levels and availability."""
-        return self._list("stock", page)
+        return self._list("stock", page, filters)
 
-    def list_orders(self, page: int = 1) -> dict[str, Any]:
+    def get_stock_level(self, product_id: int) -> dict[str, Any]:
+        return self._get("stock", product_id)
+
+    def list_orders(self, page: int = 1, filters: Filters | None = None) -> dict[str, Any]:
         """Fetch one page of orders and item summaries."""
-        return self._list("orders", page)
+        return self._list("orders", page, filters)
 
-    def list_promotions(self, page: int = 1) -> dict[str, Any]:
+    def get_order(self, record_id: int) -> dict[str, Any]:
+        return self._get("orders", record_id)
+
+    def list_promotions(self, page: int = 1, filters: Filters | None = None) -> dict[str, Any]:
         """Fetch one page of promotion rules and effective dates."""
-        return self._list("promotions", page)
+        return self._list("promotions", page, filters)
 
-    def _list(self, resource: str, page: int) -> dict[str, Any]:
+    def get_promotion(self, record_id: int) -> dict[str, Any]:
+        return self._get("promotions", record_id)
+
+    def _get(self, resource: str, record_id: int) -> dict[str, Any]:
+        if type(record_id) is not int or record_id < 1:
+            raise ValueError("ID must be a positive integer.")
+        result = self._request(f"{resource}/{record_id}")
+        if not isinstance(result.get("data"), dict) or not _valid_version(result, resource):
+            raise RevolutionError("Unexpected record format.")
+        return result
+
+    def _list(self, resource: str, page: int, filters: Filters | None) -> dict[str, Any]:
         if type(page) is not int or not 1 <= page <= 100000:
             raise ValueError("Page must be an integer from 1 to 100000.")
-        result = self._request(f"{resource}?page={page}")
+        params: dict[str, str | int] = {"page": page}
+        if filters is not None:
+            if not isinstance(filters, Mapping):
+                raise ValueError("Filters must be a mapping.")
+            for name, value in filters.items():
+                if (
+                    not isinstance(name, str) or name == "page"
+                    or not re.fullmatch("[a-z][a-z0-9_]*", name)
+                    or type(value) not in (str, int, bool)
+                ):
+                    raise ValueError("Use named filters with text, integer or boolean values. Pass page separately.")
+                params[name] = int(value) if isinstance(value, bool) else value
+        try:
+            query = urlencode(params, quote_via=quote)
+        except UnicodeEncodeError:
+            raise ValueError("Filters must contain valid Unicode.") from None
+        result = self._request(f"{resource}?{query}")
         if (
             type(result.get("page")) is not int
             or result["page"] != page
             or type(result.get("more")) is not bool
             or not isinstance(result.get("data"), list)
             or len(result["data"]) > 50
-            or (resource in ("products", "stock") and (
-                "version" not in result or
-                (result["version"] is not None and type(result["version"]) is not int)
-            ))
+            or not _valid_version(result, resource)
         ):
             raise RevolutionError("Unexpected page format.")
         return result

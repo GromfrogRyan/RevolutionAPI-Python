@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "RevolutionAPI",
-    "version": "1.1.0",
-    "description": "Each key identifies one shop. Create a key in **HQ → Integrations → RevolutionAPI** and send `Authorization: Bearer YOUR_KEY` over HTTPS. Keep keys out of URLs and browser storage.\n\nMoney is in pence. Lists use pages of 50. Keys share per-minute and daily limits, including a separate combined webhook allowance. Daily usage resets at midnight UTC. Wait for `Retry-After` on HTTP 429. Check the method and path for `not_found` on HTTP 404."
+    "version": "1.2.0",
+    "description": "Each key identifies one shop. Create a key in **HQ → Integrations → RevolutionAPI** and send `Authorization: Bearer YOUR_KEY` over HTTPS. Keep keys out of URLs and browser storage.\n\nMoney is in pence. Lists default to 50 records. Combine filters with & before paginating. Use per_page for smaller pages. Use the returned id (product_id for stock) after the resource path to retrieve one record. Use only field names listed for that resource. Keep personal data out of URLs. Keys share per-minute and daily limits, including a separate combined webhook allowance. Daily usage resets at midnight UTC. Wait for `Retry-After` on HTTP 429. Check the method and path for `not_found` on HTTP 404."
   },
   "servers": [
     {
@@ -34,11 +34,41 @@
         ],
         "summary": "Published Products",
         "operationId": "listProducts",
-        "description": "Requires **products** on the key and shop plan. Read the latest published catalogue in catalogue order. Each price belongs to the first selling option. Restart pagination if the catalogue version changes.",
+        "description": "Requires **products** on the key and shop plan. Read the latest published catalogue in catalogue order. Each price belongs to the first selling option. Restart pagination if the catalogue version changes. Includes published options, modifiers, photo identifiers and declarations when recorded. No unpublished edits, recipe methods or costs.",
         "x-required-scope": "products",
         "parameters": [
           {
             "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/FilterPerPage"
+          },
+          {
+            "$ref": "#/components/parameters/FilterId"
+          },
+          {
+            "$ref": "#/components/parameters/FilterQ"
+          },
+          {
+            "$ref": "#/components/parameters/FilterSku"
+          },
+          {
+            "$ref": "#/components/parameters/FilterBarcode"
+          },
+          {
+            "$ref": "#/components/parameters/FilterClassification"
+          },
+          {
+            "$ref": "#/components/parameters/FilterClassificationId"
+          },
+          {
+            "$ref": "#/components/parameters/FilterChannel"
+          },
+          {
+            "$ref": "#/components/parameters/FilterMinPricePence"
+          },
+          {
+            "$ref": "#/components/parameters/FilterMaxPricePence"
           }
         ],
         "responses": {
@@ -90,7 +120,36 @@
                       "revision": 2,
                       "classification": "Hot Drinks",
                       "price_pence": 245,
-                      "vat_basis_points": 2000
+                      "vat_basis_points": 2000,
+                      "description": "Espresso with steamed milk",
+                      "classification_id": 7,
+                      "channels": [
+                        "pos",
+                        "menu"
+                      ],
+                      "selling_options": [
+                        {
+                          "code": "each",
+                          "type": "each",
+                          "units": 1,
+                          "label": "Each",
+                          "price_pence": 245
+                        }
+                      ],
+                      "modifiers": [
+                        {
+                          "id": "oat",
+                          "name": "Oat milk",
+                          "kind": "Substitution",
+                          "charge_pence": 30,
+                          "allergens": [
+                            "gluten"
+                          ]
+                        }
+                      ],
+                      "photo_ids": [
+                        2
+                      ]
                     }
                   ],
                   "page": 1,
@@ -110,78 +169,106 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "422": {
-            "$ref": "#/components/responses/InvalidPage"
+            "$ref": "#/components/responses/InvalidQuery"
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
           },
           "503": {
             "$ref": "#/components/responses/Unavailable"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           }
         }
       }
     },
-    "/v1/sales": {
+    "/v1/products/{id}": {
       "get": {
         "tags": [
           "Shop Data"
         ],
-        "summary": "Paid Sales Lines",
-        "operationId": "listSales",
-        "description": "Requires **sales** on the key and shop plan. One line per item on a paid order, in line ID order. The amounts cover the whole line. Join to transactions using reference. Refund adjustments are excluded.",
-        "x-required-scope": "sales",
+        "summary": "Product by ID",
+        "operationId": "getProduct",
+        "description": "Requires **products** and the same shop access as the list. Pass the id from a products result. Missing or out-of-shop records return 404.",
+        "x-required-scope": "products",
         "parameters": [
           {
-            "$ref": "#/components/parameters/Page"
+            "name": "id",
+            "in": "path",
+            "description": "Positive id from this shop’s list.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "example": 42
           }
         ],
         "responses": {
           "200": {
-            "description": "Up to 50 records. Increment page until more is false.",
+            "description": "One record with the same fields as a list entry.",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "required": [
                     "data",
-                    "page",
-                    "more"
+                    "version"
                   ],
                   "properties": {
                     "data": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/SaleLine"
-                      },
-                      "maxItems": 50
+                      "$ref": "#/components/schemas/Product"
                     },
-                    "page": {
-                      "type": "integer",
-                      "minimum": 1,
-                      "maximum": 100000,
-                      "default": 1
-                    },
-                    "more": {
-                      "type": "boolean",
-                      "description": "True when another page exists."
+                    "version": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "Published catalogue version. Null if this shop has not published a catalogue."
                     }
                   }
                 },
                 "example": {
-                  "data": [
-                    {
-                      "id": 88,
-                      "reference": "TR-0810-00010001",
-                      "sold_at": "2026-10-08 11:23:05",
-                      "sku": "COFFEE-FW",
-                      "name": "Flat White",
-                      "quantity": 2,
-                      "gross_pence": 490,
-                      "net_pence": 408
-                    }
-                  ],
-                  "page": 1,
-                  "more": false
+                  "data": {
+                    "id": 42,
+                    "name": "Flat White",
+                    "sku": "COFFEE-FW",
+                    "revision": 2,
+                    "classification": "Hot Drinks",
+                    "price_pence": 245,
+                    "vat_basis_points": 2000,
+                    "description": "Espresso with steamed milk",
+                    "classification_id": 7,
+                    "channels": [
+                      "pos",
+                      "menu"
+                    ],
+                    "selling_options": [
+                      {
+                        "code": "each",
+                        "type": "each",
+                        "units": 1,
+                        "label": "Each",
+                        "price_pence": 245
+                      }
+                    ],
+                    "modifiers": [
+                      {
+                        "id": "oat",
+                        "name": "Oat milk",
+                        "kind": "Substitution",
+                        "charge_pence": 30,
+                        "allergens": [
+                          "gluten"
+                        ]
+                      }
+                    ],
+                    "photo_ids": [
+                      2
+                    ]
+                  },
+                  "version": 3
                 }
               }
             }
@@ -196,277 +283,16 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "422": {
-            "$ref": "#/components/responses/InvalidPage"
+            "$ref": "#/components/responses/InvalidQuery"
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
           },
           "503": {
             "$ref": "#/components/responses/Unavailable"
-          }
-        }
-      }
-    },
-    "/v1/transactions": {
-      "get": {
-        "tags": [
-          "Shop Data"
-        ],
-        "summary": "Paid Transactions",
-        "operationId": "listTransactions",
-        "description": "Requires **transactions** on the key and shop plan. One record per original paid order, in order ID order. Tips are separate. Refund adjustments are excluded.",
-        "x-required-scope": "transactions",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/Page"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Up to 50 records. Increment page until more is false.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "data",
-                    "page",
-                    "more"
-                  ],
-                  "properties": {
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/Transaction"
-                      },
-                      "maxItems": 50
-                    },
-                    "page": {
-                      "type": "integer",
-                      "minimum": 1,
-                      "maximum": 100000,
-                      "default": 1
-                    },
-                    "more": {
-                      "type": "boolean",
-                      "description": "True when another page exists."
-                    }
-                  }
-                },
-                "example": {
-                  "data": [
-                    {
-                      "id": 37,
-                      "reference": "TR-0810-00010001",
-                      "total_pence": 490,
-                      "created_at": "2026-10-08 11:23:05",
-                      "method": "cash",
-                      "tip_pence": 0,
-                      "state": "paid"
-                    }
-                  ],
-                  "page": 1,
-                  "more": false
-                }
-              }
-            }
           },
-          "400": {
-            "$ref": "#/components/responses/Insecure"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorised"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "422": {
-            "$ref": "#/components/responses/InvalidPage"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimited"
-          },
-          "503": {
-            "$ref": "#/components/responses/Unavailable"
-          }
-        }
-      }
-    },
-    "/v1/recipes": {
-      "get": {
-        "tags": [
-          "Shop Data"
-        ],
-        "summary": "Recipes and Ingredients",
-        "operationId": "listRecipes",
-        "description": "Requires **recipes** on the key and shop plan and RevolutionKitchenBook installed at this shop. Read current recipes in recipe ID order. Ingredients follow the order saved in HQ.",
-        "x-required-scope": "recipes",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/Page"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Up to 50 records. Increment page until more is false.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "data",
-                    "page",
-                    "more"
-                  ],
-                  "properties": {
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/Recipe"
-                      },
-                      "maxItems": 50
-                    },
-                    "page": {
-                      "type": "integer",
-                      "minimum": 1,
-                      "maximum": 100000,
-                      "default": 1
-                    },
-                    "more": {
-                      "type": "boolean",
-                      "description": "True when another page exists."
-                    }
-                  }
-                },
-                "example": {
-                  "data": [
-                    {
-                      "id": 4,
-                      "name": "Flat White",
-                      "revision": 2,
-                      "updated_at": "2026-10-08 07:12:00",
-                      "ingredients": [
-                        {
-                          "recipe_id": 4,
-                          "name": "Coffee",
-                          "quantity": "18.000",
-                          "unit": "g"
-                        },
-                        {
-                          "recipe_id": 4,
-                          "name": "Milk",
-                          "quantity": "125.000",
-                          "unit": "ml"
-                        }
-                      ]
-                    }
-                  ],
-                  "page": 1,
-                  "more": false
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Insecure"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorised"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "422": {
-            "$ref": "#/components/responses/InvalidPage"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimited"
-          },
-          "503": {
-            "$ref": "#/components/responses/Unavailable"
-          }
-        }
-      }
-    },
-    "/v1/customers": {
-      "get": {
-        "tags": [
-          "Shop Data"
-        ],
-        "summary": "Customers",
-        "operationId": "listCustomers",
-        "description": "Requires **customers** on the key and shop plan. Customer records in ID order, including names, email addresses and phone numbers. Restrict this permission to trusted applications. Keep contact details out of logs.",
-        "x-required-scope": "customers",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/Page"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Up to 50 records. Increment page until more is false.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "data",
-                    "page",
-                    "more"
-                  ],
-                  "properties": {
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/Customer"
-                      },
-                      "maxItems": 50
-                    },
-                    "page": {
-                      "type": "integer",
-                      "minimum": 1,
-                      "maximum": 100000,
-                      "default": 1
-                    },
-                    "more": {
-                      "type": "boolean",
-                      "description": "True when another page exists."
-                    }
-                  }
-                },
-                "example": {
-                  "data": [
-                    {
-                      "id": 32,
-                      "name": "Example Customer",
-                      "email": "customer@example.com",
-                      "phone": "+44 1632 960123",
-                      "updated_at": "2026-10-08 10:21:00"
-                    }
-                  ],
-                  "page": 1,
-                  "more": false
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Insecure"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorised"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "422": {
-            "$ref": "#/components/responses/InvalidPage"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimited"
-          },
-          "503": {
-            "$ref": "#/components/responses/Unavailable"
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           }
         }
       }
@@ -483,6 +309,42 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/FilterPerPage"
+          },
+          {
+            "$ref": "#/components/parameters/FilterId"
+          },
+          {
+            "$ref": "#/components/parameters/FilterQ"
+          },
+          {
+            "$ref": "#/components/parameters/FilterSku"
+          },
+          {
+            "$ref": "#/components/parameters/FilterBarcode"
+          },
+          {
+            "$ref": "#/components/parameters/FilterClassification"
+          },
+          {
+            "$ref": "#/components/parameters/FilterClassificationId"
+          },
+          {
+            "$ref": "#/components/parameters/FilterTracked"
+          },
+          {
+            "$ref": "#/components/parameters/FilterOutOfStock"
+          },
+          {
+            "$ref": "#/components/parameters/FilterLowStock"
+          },
+          {
+            "$ref": "#/components/parameters/FilterMinAvailableUnits"
+          },
+          {
+            "$ref": "#/components/parameters/FilterMaxAvailableUnits"
           }
         ],
         "responses": {
@@ -534,7 +396,12 @@
                       "tracked": true,
                       "available_units": 6,
                       "minimum_units": 1,
-                      "out_of_stock": false
+                      "out_of_stock": false,
+                      "low_stock": false,
+                      "low_stock_threshold": 0,
+                      "classification": "Hot Drinks",
+                      "classification_id": 7,
+                      "barcode": "00123456"
                     }
                   ],
                   "page": 1,
@@ -554,13 +421,920 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "422": {
-            "$ref": "#/components/responses/InvalidPage"
+            "$ref": "#/components/responses/InvalidQuery"
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
           },
           "503": {
             "$ref": "#/components/responses/Unavailable"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/v1/stock/{id}": {
+      "get": {
+        "tags": [
+          "Shop Data"
+        ],
+        "summary": "Stock by Product ID",
+        "operationId": "getStockLevel",
+        "description": "Requires **stock** and the same shop access as the list. Pass the product_id from a stock result. Missing or out-of-shop records return 404.",
+        "x-required-scope": "stock",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Positive product id from this shop’s list.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "example": 24
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One record with the same fields as a list entry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "version"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/StockLevel"
+                    },
+                    "version": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "Published catalogue version. Null if this shop has not published a catalogue."
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "product_id": 24,
+                    "sku": "COFFEE-FW",
+                    "name": "Flat White",
+                    "tracked": true,
+                    "available_units": 6,
+                    "minimum_units": 1,
+                    "out_of_stock": false,
+                    "low_stock": false,
+                    "low_stock_threshold": 0,
+                    "classification": "Hot Drinks",
+                    "classification_id": 7,
+                    "barcode": "00123456"
+                  },
+                  "version": 7
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Insecure"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorised"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/v1/sales": {
+      "get": {
+        "tags": [
+          "Shop Data"
+        ],
+        "summary": "Paid Sales Lines",
+        "operationId": "listSales",
+        "description": "Requires **sales** on the key and shop plan. One line per item on a paid order, in line ID order. The amounts cover the whole line. Join to transactions using order_id. Refund adjustments are excluded. The inclusive from and to filters use sold_at in UTC.",
+        "x-required-scope": "sales",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/FilterPerPage"
+          },
+          {
+            "$ref": "#/components/parameters/FilterId"
+          },
+          {
+            "$ref": "#/components/parameters/FilterQ"
+          },
+          {
+            "$ref": "#/components/parameters/FilterReference"
+          },
+          {
+            "$ref": "#/components/parameters/FilterSku"
+          },
+          {
+            "$ref": "#/components/parameters/FilterOrderId"
+          },
+          {
+            "$ref": "#/components/parameters/FilterProductId"
+          },
+          {
+            "$ref": "#/components/parameters/FilterSource"
+          },
+          {
+            "$ref": "#/components/parameters/FilterFrom"
+          },
+          {
+            "$ref": "#/components/parameters/FilterTo"
+          },
+          {
+            "$ref": "#/components/parameters/FilterMinGrossPence"
+          },
+          {
+            "$ref": "#/components/parameters/FilterMaxGrossPence"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Up to 50 records. Increment page until more is false.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "page",
+                    "more"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SaleLine"
+                      },
+                      "maxItems": 50
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100000,
+                      "default": 1
+                    },
+                    "more": {
+                      "type": "boolean",
+                      "description": "True when another page exists."
+                    }
+                  }
+                },
+                "example": {
+                  "data": [
+                    {
+                      "id": 88,
+                      "reference": "TR-0810-00010001",
+                      "sold_at": "2026-10-08 11:23:05",
+                      "sku": "COFFEE-FW",
+                      "name": "Flat White",
+                      "quantity": 2,
+                      "gross_pence": 490,
+                      "net_pence": 408,
+                      "order_id": 37,
+                      "product_id": 42,
+                      "classification": "Hot Drinks",
+                      "selling_unit": "Each",
+                      "total_units": 2,
+                      "vat_basis_points": 2000,
+                      "source": "pos"
+                    }
+                  ],
+                  "page": 1,
+                  "more": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Insecure"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorised"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/v1/sales/{id}": {
+      "get": {
+        "tags": [
+          "Shop Data"
+        ],
+        "summary": "Sale Line by ID",
+        "operationId": "getSale",
+        "description": "Requires **sales** and the same shop access as the list. Pass the id from a sales result. Missing or out-of-shop records return 404.",
+        "x-required-scope": "sales",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Positive id from this shop’s list.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "example": 88
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One record with the same fields as a list entry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SaleLine"
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "id": 88,
+                    "reference": "TR-0810-00010001",
+                    "sold_at": "2026-10-08 11:23:05",
+                    "sku": "COFFEE-FW",
+                    "name": "Flat White",
+                    "quantity": 2,
+                    "gross_pence": 490,
+                    "net_pence": 408,
+                    "order_id": 37,
+                    "product_id": 42,
+                    "classification": "Hot Drinks",
+                    "selling_unit": "Each",
+                    "total_units": 2,
+                    "vat_basis_points": 2000,
+                    "source": "pos"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Insecure"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorised"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/v1/transactions": {
+      "get": {
+        "tags": [
+          "Shop Data"
+        ],
+        "summary": "Paid Transactions",
+        "operationId": "listTransactions",
+        "description": "Requires **transactions** on the key and shop plan. One record per original paid order, in order ID order. Tips are separate. Refund adjustments are excluded. The inclusive from and to filters use created_at in UTC.",
+        "x-required-scope": "transactions",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/FilterPerPage"
+          },
+          {
+            "$ref": "#/components/parameters/FilterId"
+          },
+          {
+            "$ref": "#/components/parameters/FilterReference"
+          },
+          {
+            "$ref": "#/components/parameters/FilterMethod"
+          },
+          {
+            "$ref": "#/components/parameters/FilterSource"
+          },
+          {
+            "$ref": "#/components/parameters/FilterFrom"
+          },
+          {
+            "$ref": "#/components/parameters/FilterTo"
+          },
+          {
+            "$ref": "#/components/parameters/FilterMinTotalPence"
+          },
+          {
+            "$ref": "#/components/parameters/FilterMaxTotalPence"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Up to 50 records. Increment page until more is false.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "page",
+                    "more"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Transaction"
+                      },
+                      "maxItems": 50
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100000,
+                      "default": 1
+                    },
+                    "more": {
+                      "type": "boolean",
+                      "description": "True when another page exists."
+                    }
+                  }
+                },
+                "example": {
+                  "data": [
+                    {
+                      "id": 37,
+                      "reference": "TR-0810-00010001",
+                      "total_pence": 490,
+                      "created_at": "2026-10-08 11:23:05",
+                      "method": "cash",
+                      "tip_pence": 0,
+                      "state": "paid",
+                      "source": "pos",
+                      "amount_pence": 490,
+                      "received_pence": 500,
+                      "cash_pence": 490,
+                      "card_pence": 0,
+                      "updated_at": "2026-10-08 11:25:00"
+                    }
+                  ],
+                  "page": 1,
+                  "more": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Insecure"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorised"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/v1/transactions/{id}": {
+      "get": {
+        "tags": [
+          "Shop Data"
+        ],
+        "summary": "Transaction by Order ID",
+        "operationId": "getTransaction",
+        "description": "Requires **transactions** and the same shop access as the list. Pass the id from a transactions result. Missing or out-of-shop records return 404.",
+        "x-required-scope": "transactions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Positive id from this shop’s list.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "example": 37
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One record with the same fields as a list entry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Transaction"
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "id": 37,
+                    "reference": "TR-0810-00010001",
+                    "total_pence": 490,
+                    "created_at": "2026-10-08 11:23:05",
+                    "method": "cash",
+                    "tip_pence": 0,
+                    "state": "paid",
+                    "source": "pos",
+                    "amount_pence": 490,
+                    "received_pence": 500,
+                    "cash_pence": 490,
+                    "card_pence": 0,
+                    "updated_at": "2026-10-08 11:25:00"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Insecure"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorised"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/v1/recipes": {
+      "get": {
+        "tags": [
+          "Shop Data"
+        ],
+        "summary": "Recipes and Ingredients",
+        "operationId": "listRecipes",
+        "description": "Requires **recipes** on the key and shop plan and RevolutionKitchenBook installed at this shop. Read current recipes in recipe ID order. Ingredients follow the order saved in HQ. The inclusive from and to filters use updated_at in UTC.",
+        "x-required-scope": "recipes",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/FilterPerPage"
+          },
+          {
+            "$ref": "#/components/parameters/FilterId"
+          },
+          {
+            "$ref": "#/components/parameters/FilterQ"
+          },
+          {
+            "$ref": "#/components/parameters/FilterIngredientId"
+          },
+          {
+            "$ref": "#/components/parameters/FilterFrom"
+          },
+          {
+            "$ref": "#/components/parameters/FilterTo"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Up to 50 records. Increment page until more is false.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "page",
+                    "more"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Recipe"
+                      },
+                      "maxItems": 50
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100000,
+                      "default": 1
+                    },
+                    "more": {
+                      "type": "boolean",
+                      "description": "True when another page exists."
+                    }
+                  }
+                },
+                "example": {
+                  "data": [
+                    {
+                      "id": 4,
+                      "name": "Flat White",
+                      "revision": 2,
+                      "updated_at": "2026-10-08 07:12:00",
+                      "ingredients": [
+                        {
+                          "recipe_id": 4,
+                          "name": "Coffee",
+                          "quantity": "18.000",
+                          "unit": "g",
+                          "ingredient_id": 5,
+                          "position": 1
+                        },
+                        {
+                          "recipe_id": 4,
+                          "name": "Milk",
+                          "quantity": "125.000",
+                          "unit": "ml",
+                          "ingredient_id": 6,
+                          "position": 2
+                        }
+                      ],
+                      "yield_units": 1,
+                      "method": "Pour the steamed milk over the espresso.",
+                      "created_at": "2026-10-01 10:00:00"
+                    }
+                  ],
+                  "page": 1,
+                  "more": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Insecure"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorised"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/v1/recipes/{id}": {
+      "get": {
+        "tags": [
+          "Shop Data"
+        ],
+        "summary": "Recipe by ID",
+        "operationId": "getRecipe",
+        "description": "Requires **recipes** and the same shop access as the list. Pass the id from a recipes result. Missing or out-of-shop records return 404.",
+        "x-required-scope": "recipes",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Positive id from this shop’s list.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "example": 4
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One record with the same fields as a list entry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Recipe"
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "id": 4,
+                    "name": "Flat White",
+                    "revision": 2,
+                    "updated_at": "2026-10-08 07:12:00",
+                    "ingredients": [
+                      {
+                        "recipe_id": 4,
+                        "name": "Coffee",
+                        "quantity": "18.000",
+                        "unit": "g",
+                        "ingredient_id": 5,
+                        "position": 1
+                      },
+                      {
+                        "recipe_id": 4,
+                        "name": "Milk",
+                        "quantity": "125.000",
+                        "unit": "ml",
+                        "ingredient_id": 6,
+                        "position": 2
+                      }
+                    ],
+                    "yield_units": 1,
+                    "method": "Pour the steamed milk over the espresso.",
+                    "created_at": "2026-10-01 10:00:00"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Insecure"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorised"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/v1/customers": {
+      "get": {
+        "tags": [
+          "Shop Data"
+        ],
+        "summary": "Customers",
+        "operationId": "listCustomers",
+        "description": "Requires **customers** on the key and shop plan. Customer records in ID order, including names, email addresses and phone numbers. Restrict this permission to trusted applications. Keep contact details out of logs. The inclusive from and to filters use updated_at in UTC.",
+        "x-required-scope": "customers",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/FilterPerPage"
+          },
+          {
+            "$ref": "#/components/parameters/FilterId"
+          },
+          {
+            "$ref": "#/components/parameters/FilterQ"
+          },
+          {
+            "$ref": "#/components/parameters/FilterFrom"
+          },
+          {
+            "$ref": "#/components/parameters/FilterTo"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Up to 50 records. Increment page until more is false.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "page",
+                    "more"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Customer"
+                      },
+                      "maxItems": 50
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100000,
+                      "default": 1
+                    },
+                    "more": {
+                      "type": "boolean",
+                      "description": "True when another page exists."
+                    }
+                  }
+                },
+                "example": {
+                  "data": [
+                    {
+                      "id": 32,
+                      "name": "Example Customer",
+                      "email": "customer@example.com",
+                      "phone": "+44 1632 960123",
+                      "updated_at": "2026-10-08 10:21:00",
+                      "created_at": "2026-10-07 10:00:00"
+                    }
+                  ],
+                  "page": 1,
+                  "more": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Insecure"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorised"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/v1/customers/{id}": {
+      "get": {
+        "tags": [
+          "Shop Data"
+        ],
+        "summary": "Customer by ID",
+        "operationId": "getCustomer",
+        "description": "Requires **customers** and the same shop access as the list. Pass the id from a customers result. Missing or out-of-shop records return 404.",
+        "x-required-scope": "customers",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Positive id from this shop’s list.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "example": 32
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One record with the same fields as a list entry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Customer"
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "id": 32,
+                    "name": "Example Customer",
+                    "email": "customer@example.com",
+                    "phone": "+44 1632 960123",
+                    "updated_at": "2026-10-08 10:21:00",
+                    "created_at": "2026-10-07 10:00:00"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Insecure"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorised"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           }
         }
       }
@@ -572,11 +1346,41 @@
         ],
         "summary": "Orders",
         "operationId": "listOrders",
-        "description": "Requires **orders** on the key and shop plan. Orders in ID order, including current fulfilment state and item summaries. Excludes kitchen preparation tickets, workflow test runs and automatic demo orders. No customer contact details, staff names, free-text notes or payment details.",
+        "description": "Requires **orders** on the key and shop plan. Orders in ID order, including current fulfilment state and item summaries. Excludes kitchen preparation tickets, workflow test runs and automatic demo orders. No customer contact details, staff names, free-text notes or payment details. The inclusive from and to filters use created_at in UTC.",
         "x-required-scope": "orders",
         "parameters": [
           {
             "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/FilterPerPage"
+          },
+          {
+            "$ref": "#/components/parameters/FilterId"
+          },
+          {
+            "$ref": "#/components/parameters/FilterReference"
+          },
+          {
+            "$ref": "#/components/parameters/FilterCustomerId"
+          },
+          {
+            "$ref": "#/components/parameters/FilterState"
+          },
+          {
+            "$ref": "#/components/parameters/FilterSource"
+          },
+          {
+            "$ref": "#/components/parameters/FilterFrom"
+          },
+          {
+            "$ref": "#/components/parameters/FilterTo"
+          },
+          {
+            "$ref": "#/components/parameters/FilterMinTotalPence"
+          },
+          {
+            "$ref": "#/components/parameters/FilterMaxTotalPence"
           }
         ],
         "responses": {
@@ -626,9 +1430,16 @@
                         {
                           "product_id": 24,
                           "name": "Flat White",
-                          "quantity": 2
+                          "quantity": 2,
+                          "sku": "COFFEE-FW",
+                          "price_pence": 245,
+                          "line_pence": 490,
+                          "total_units": 2,
+                          "selling_unit": "Each"
                         }
-                      ]
+                      ],
+                      "item_count": 2,
+                      "catalogue_release_id": 22
                     }
                   ],
                   "page": 1,
@@ -647,13 +1458,107 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "422": {
-            "$ref": "#/components/responses/InvalidPage"
+            "$ref": "#/components/responses/InvalidQuery"
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
           },
           "503": {
             "$ref": "#/components/responses/Unavailable"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/v1/orders/{id}": {
+      "get": {
+        "tags": [
+          "Shop Data"
+        ],
+        "summary": "Order by ID",
+        "operationId": "getOrder",
+        "description": "Requires **orders** and the same shop access as the list. Pass the id from a orders result. Missing or out-of-shop records return 404.",
+        "x-required-scope": "orders",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Positive id from this shop’s list.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "example": 88
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One record with the same fields as a list entry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Order"
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "id": 88,
+                    "reference": "TR-0810-00010001",
+                    "source": "pos",
+                    "state": "ready",
+                    "customer_id": 32,
+                    "total_pence": 490,
+                    "created_at": "2026-10-08 11:23:05",
+                    "updated_at": "2026-10-08 11:25:00",
+                    "items": [
+                      {
+                        "product_id": 24,
+                        "name": "Flat White",
+                        "quantity": 2,
+                        "sku": "COFFEE-FW",
+                        "price_pence": 245,
+                        "line_pence": 490,
+                        "total_units": 2,
+                        "selling_unit": "Each"
+                      }
+                    ],
+                    "item_count": 2,
+                    "catalogue_release_id": 22
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Insecure"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorised"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           }
         }
       }
@@ -665,11 +1570,41 @@
         ],
         "summary": "Promotions",
         "operationId": "listPromotions",
-        "description": "Requires **promotions** on the key and shop plan. Requires RevolutionPromotions. All promotion rules in ID order, including upcoming, ended and disabled offers. Check in_effect for the inclusive UK date window, then apply product, classification, selling option and minimum quantity conditions.",
+        "description": "Requires **promotions** on the key and shop plan. Requires RevolutionPromotions. All promotion rules in ID order, including upcoming, ended and disabled offers. Check in_effect for the inclusive UK date window, then apply product, classification, selling option and minimum quantity conditions. The inclusive from and to filters use updated_at in UTC.",
         "x-required-scope": "promotions",
         "parameters": [
           {
             "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/FilterPerPage"
+          },
+          {
+            "$ref": "#/components/parameters/FilterId"
+          },
+          {
+            "$ref": "#/components/parameters/FilterQ"
+          },
+          {
+            "$ref": "#/components/parameters/FilterKind"
+          },
+          {
+            "$ref": "#/components/parameters/FilterActive"
+          },
+          {
+            "$ref": "#/components/parameters/FilterInEffect"
+          },
+          {
+            "$ref": "#/components/parameters/FilterProductId"
+          },
+          {
+            "$ref": "#/components/parameters/FilterClassificationId"
+          },
+          {
+            "$ref": "#/components/parameters/FilterFrom"
+          },
+          {
+            "$ref": "#/components/parameters/FilterTo"
           }
         ],
         "responses": {
@@ -719,7 +1654,12 @@
                       "ends_on": "2026-10-31",
                       "active": true,
                       "in_effect": true,
-                      "updated_at": "2026-10-01 08:00:00"
+                      "updated_at": "2026-10-01 08:00:00",
+                      "show_on_menu": true,
+                      "show_on_signage": false,
+                      "show_on_shelf": true,
+                      "show_on_media": false,
+                      "created_at": "2026-10-01 08:00:00"
                     }
                   ],
                   "page": 1,
@@ -738,13 +1678,103 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "422": {
-            "$ref": "#/components/responses/InvalidPage"
+            "$ref": "#/components/responses/InvalidQuery"
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
           },
           "503": {
             "$ref": "#/components/responses/Unavailable"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/v1/promotions/{id}": {
+      "get": {
+        "tags": [
+          "Shop Data"
+        ],
+        "summary": "Promotion by ID",
+        "operationId": "getPromotion",
+        "description": "Requires **promotions** and the same shop access as the list. Pass the id from a promotions result. Missing or out-of-shop records return 404.",
+        "x-required-scope": "promotions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Positive id from this shop’s list.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "example": 18
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One record with the same fields as a list entry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Promotion"
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "id": 18,
+                    "name": "Autumn Coffee",
+                    "kind": "percent",
+                    "value": 1250,
+                    "minimum": 1,
+                    "product_id": 24,
+                    "classification_id": null,
+                    "selling_option": null,
+                    "starts_on": "2026-10-01",
+                    "ends_on": "2026-10-31",
+                    "active": true,
+                    "in_effect": true,
+                    "updated_at": "2026-10-01 08:00:00",
+                    "show_on_menu": true,
+                    "show_on_signage": false,
+                    "show_on_shelf": true,
+                    "show_on_media": false,
+                    "created_at": "2026-10-01 08:00:00"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Insecure"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorised"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           }
         }
       }
@@ -1255,6 +2285,332 @@
           "maximum": 100000,
           "default": 1
         }
+      },
+      "FilterId": {
+        "in": "query",
+        "name": "id",
+        "description": "Exact record ID. For stock use the product ID.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "example": 42
+      },
+      "FilterPerPage": {
+        "in": "query",
+        "name": "per_page",
+        "description": "Return 1 to 50 rows per page. Defaults to 50. Keep this value consistent while paging.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "example": 10
+      },
+      "FilterActive": {
+        "in": "query",
+        "name": "active",
+        "description": "Match the active exactly.",
+        "schema": {
+          "type": "boolean"
+        },
+        "example": true
+      },
+      "FilterBarcode": {
+        "in": "query",
+        "name": "barcode",
+        "description": "Exact barcode or published pack scan code. Keep leading zeroes.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "example": "00123456"
+      },
+      "FilterChannel": {
+        "in": "query",
+        "name": "channel",
+        "description": "Published sales channel, for example pos, kiosk, qr or menu.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "example": "pos"
+      },
+      "FilterClassification": {
+        "in": "query",
+        "name": "classification",
+        "description": "Match the classification exactly.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "example": "Hot Drinks"
+      },
+      "FilterClassificationId": {
+        "in": "query",
+        "name": "classification_id",
+        "description": "Match the classification id exactly.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "example": 42
+      },
+      "FilterCustomerId": {
+        "in": "query",
+        "name": "customer_id",
+        "description": "Match the customer id exactly.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "example": 42
+      },
+      "FilterFrom": {
+        "in": "query",
+        "name": "from",
+        "description": "Inclusive UTC date in YYYY-MM-DD format.",
+        "schema": {
+          "type": "string",
+          "format": "date"
+        },
+        "example": "2026-12-01"
+      },
+      "FilterInEffect": {
+        "in": "query",
+        "name": "in_effect",
+        "description": "Enabled and inside the inclusive UK date window.",
+        "schema": {
+          "type": "boolean"
+        },
+        "example": true
+      },
+      "FilterIngredientId": {
+        "in": "query",
+        "name": "ingredient_id",
+        "description": "Match the ingredient id exactly.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "example": 42
+      },
+      "FilterKind": {
+        "in": "query",
+        "name": "kind",
+        "description": "Match the kind exactly.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "example": "percent"
+      },
+      "FilterLowStock": {
+        "in": "query",
+        "name": "low_stock",
+        "description": "At least the smallest pack is available, but stock is below the configured threshold.",
+        "schema": {
+          "type": "boolean"
+        },
+        "example": true
+      },
+      "FilterMaxAvailableUnits": {
+        "in": "query",
+        "name": "max_available_units",
+        "description": "Inclusive bound on available units.",
+        "schema": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "example": 500
+      },
+      "FilterMaxGrossPence": {
+        "in": "query",
+        "name": "max_gross_pence",
+        "description": "Inclusive bound on gross pence.",
+        "schema": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "example": 500
+      },
+      "FilterMaxPricePence": {
+        "in": "query",
+        "name": "max_price_pence",
+        "description": "Inclusive bound on price pence.",
+        "schema": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "example": 500
+      },
+      "FilterMaxTotalPence": {
+        "in": "query",
+        "name": "max_total_pence",
+        "description": "Inclusive bound on total pence.",
+        "schema": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "example": 500
+      },
+      "FilterMethod": {
+        "in": "query",
+        "name": "method",
+        "description": "Match the method exactly.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "example": "card"
+      },
+      "FilterMinAvailableUnits": {
+        "in": "query",
+        "name": "min_available_units",
+        "description": "Inclusive bound on available units.",
+        "schema": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "example": 0
+      },
+      "FilterMinGrossPence": {
+        "in": "query",
+        "name": "min_gross_pence",
+        "description": "Inclusive bound on gross pence.",
+        "schema": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "example": 0
+      },
+      "FilterMinPricePence": {
+        "in": "query",
+        "name": "min_price_pence",
+        "description": "Inclusive bound on price pence.",
+        "schema": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "example": 0
+      },
+      "FilterMinTotalPence": {
+        "in": "query",
+        "name": "min_total_pence",
+        "description": "Inclusive bound on total pence.",
+        "schema": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "example": 0
+      },
+      "FilterOrderId": {
+        "in": "query",
+        "name": "order_id",
+        "description": "Match the order id exactly.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "example": 42
+      },
+      "FilterOutOfStock": {
+        "in": "query",
+        "name": "out_of_stock",
+        "description": "Match the out of stock exactly.",
+        "schema": {
+          "type": "boolean"
+        },
+        "example": true
+      },
+      "FilterProductId": {
+        "in": "query",
+        "name": "product_id",
+        "description": "Match the product id exactly.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "example": 42
+      },
+      "FilterQ": {
+        "in": "query",
+        "name": "q",
+        "description": "Literal, case-insensitive substring of the name. For products and stock also checks SKU and barcode.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "example": "Coffee"
+      },
+      "FilterReference": {
+        "in": "query",
+        "name": "reference",
+        "description": "Match the reference exactly.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "example": "S-100"
+      },
+      "FilterSku": {
+        "in": "query",
+        "name": "sku",
+        "description": "Match the sku exactly.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "example": "COFFEE-FW"
+      },
+      "FilterSource": {
+        "in": "query",
+        "name": "source",
+        "description": "Match the source exactly.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "example": "pos"
+      },
+      "FilterState": {
+        "in": "query",
+        "name": "state",
+        "description": "Match the state exactly.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "example": "ready"
+      },
+      "FilterTo": {
+        "in": "query",
+        "name": "to",
+        "description": "Inclusive UTC date in YYYY-MM-DD format.",
+        "schema": {
+          "type": "string",
+          "format": "date"
+        },
+        "example": "2026-12-31"
+      },
+      "FilterTracked": {
+        "in": "query",
+        "name": "tracked",
+        "description": "Match the tracked exactly.",
+        "schema": {
+          "type": "boolean"
+        },
+        "example": true
       }
     },
     "schemas": {
@@ -1294,6 +2650,87 @@
           "vat_basis_points": {
             "type": "integer",
             "description": "VAT in basis points. 2000 means 20%."
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "classification_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "vat_group_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "selling_options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SellingOption"
+            }
+          },
+          "modifiers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductModifier"
+            }
+          },
+          "photo_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "description": "Photo identifiers only. Private download links are excluded."
+          },
+          "bundle_photo_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "contains_allergens": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cross_contact": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "contains_codes": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Published declaration. Null or omitted means unknown."
+          },
+          "may_contain_codes": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Published declaration. Null or omitted means unknown."
           }
         }
       },
@@ -1345,6 +2782,39 @@
               "null"
             ],
             "description": "Line amount excluding VAT, or null if the historical VAT rate is unknown."
+          },
+          "order_id": {
+            "type": "integer"
+          },
+          "product_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "classification": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "selling_unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "total_units": {
+            "type": "integer"
+          },
+          "vat_basis_points": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "source": {
+            "type": "string"
           }
         }
       },
@@ -1392,6 +2862,37 @@
             "enum": [
               "paid"
             ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "amount_pence": {
+            "type": "integer"
+          },
+          "received_pence": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "cash_pence": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "card_pence": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "UTC timestamp in YYYY-MM-DD HH:MM:SS format when recorded."
           }
         }
       },
@@ -1426,6 +2927,25 @@
             "items": {
               "$ref": "#/components/schemas/Ingredient"
             }
+          },
+          "created_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "UTC timestamp in YYYY-MM-DD HH:MM:SS format when recorded."
+          },
+          "method": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "yield_units": {
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         }
       },
@@ -1453,6 +2973,12 @@
           },
           "unit": {
             "type": "string"
+          },
+          "ingredient_id": {
+            "type": "integer"
+          },
+          "position": {
+            "type": "integer"
           }
         }
       },
@@ -1609,6 +3135,13 @@
               "null"
             ],
             "description": "UTC timestamp in YYYY-MM-DD HH:MM:SS format when recorded."
+          },
+          "created_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "UTC timestamp in YYYY-MM-DD HH:MM:SS format when recorded."
           }
         }
       },
@@ -1654,6 +3187,30 @@
           "out_of_stock": {
             "type": "boolean",
             "description": "True if there are too few units for the smallest selling option."
+          },
+          "barcode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "classification": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "classification_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "low_stock": {
+            "type": "boolean"
+          },
+          "low_stock_threshold": {
+            "type": "integer"
           }
         }
       },
@@ -1680,6 +3237,36 @@
           "quantity": {
             "type": [
               "integer",
+              "null"
+            ]
+          },
+          "sku": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "price_pence": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "line_pence": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "total_units": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "selling_unit": {
+            "type": [
+              "string",
               "null"
             ]
           }
@@ -1745,6 +3332,15 @@
             "items": {
               "$ref": "#/components/schemas/OrderItem"
             }
+          },
+          "catalogue_release_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "item_count": {
+            "type": "integer"
           }
         }
       },
@@ -1834,6 +3430,100 @@
               "null"
             ],
             "description": "UTC timestamp in YYYY-MM-DD HH:MM:SS format when recorded."
+          },
+          "created_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "UTC timestamp in YYYY-MM-DD HH:MM:SS format when recorded."
+          },
+          "show_on_menu": {
+            "type": "boolean"
+          },
+          "show_on_signage": {
+            "type": "boolean"
+          },
+          "show_on_media": {
+            "type": "boolean"
+          },
+          "show_on_shelf": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SellingOption": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "units": {
+            "type": "integer"
+          },
+          "price_pence": {
+            "type": "integer"
+          },
+          "scan_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ModifierChoice": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "min": {
+            "type": "integer"
+          },
+          "max": {
+            "type": "integer"
+          }
+        }
+      },
+      "ProductModifier": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "component": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "charge_pence": {
+            "type": "integer"
+          },
+          "allergens": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "choice": {
+            "$ref": "#/components/schemas/ModifierChoice"
+          },
+          "default": {
+            "type": "boolean"
           }
         }
       }
@@ -1912,7 +3602,7 @@
         }
       },
       "NotFound": {
-        "description": "Check the HTTP method, API version and path.",
+        "description": "Unknown path or no matching record in this shop for this permission.",
         "content": {
           "application/json": {
             "schema": {
@@ -2020,6 +3710,28 @@
                   "enum": [
                     "expected_json_up_to_16kb",
                     "invalid_event"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "InvalidQuery": {
+        "description": "Invalid page, unknown filter, unsupported value or reversed range. Check the documented query parameters.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "error"
+              ],
+              "properties": {
+                "error": {
+                  "type": "string",
+                  "enum": [
+                    "invalid_page",
+                    "invalid_filter"
                   ]
                 }
               }

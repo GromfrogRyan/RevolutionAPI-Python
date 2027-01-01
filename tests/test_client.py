@@ -47,6 +47,52 @@ class ClientTests(unittest.TestCase):
             )
         self.assertEqual(self.connection.close.call_count, 8)
 
+    def test_filtered_lists_and_individual_reads(self):
+        reads = [
+            ("products", "product", {
+                "q": "Tea & café #1", "sku": "B/1?=+", "classification_id": 12, "min_price_pence": 0,
+            }, "q=Tea%20%26%20caf%C3%A9%20%231&sku=B%2F1%3F%3D%2B&classification_id=12&min_price_pence=0"),
+            ("sales", "sale", {"sku": "BREAD"}, "sku=BREAD"),
+            ("transactions", "transaction", {"method": "cash"}, "method=cash"),
+            ("recipes", "recipe", {"q": "Bread"}, "q=Bread"),
+            ("customers", "customer", {"q": "Morgan"}, "q=Morgan"),
+            ("stock", "stock_level", {"out_of_stock": False}, "out_of_stock=0"),
+            ("orders", "order", {"state": "paid"}, "state=paid"),
+            ("promotions", "promotion", {"active": True}, "active=1"),
+        ]
+        for resource, name, filters, encoded in reads:
+            record = {"product_id" if resource == "stock" else "id": 42}
+            if resource == "products":
+                record.update(selling_options=[{"code": "each", "units": 1}],
+                              modifiers=[{"choice": {"max": 2}}], contains_codes=None)
+            single = {"data": record}
+            if resource in ("products", "stock"):
+                single["version"] = 3
+            page = {**single, "data": [record], "page": 3, "more": False}
+            self.respond(page)
+            self.assertEqual(getattr(self.client, "list_" + name + "s")(3, filters), page)
+            self.assertEqual(self.connection.request.call_args.args[1], f"/v1/{resource}?page=3&{encoded}")
+            self.respond(single)
+            self.assertEqual(getattr(self.client, "get_" + name)(42), single)
+            self.connection.request.assert_called_with(
+                "GET", f"/v1/{resource}/42", None,
+                {"Accept": "application/json", "Authorization": "Bearer " + KEY},
+            )
+
+    def test_bad_ids_filters_and_malformed_record(self):
+        for bad_id in [0, -1, "42", "1/stock", True, 2.5]:
+            self.assertRaises(ValueError, self.client.get_product, bad_id)
+        for filters in [{"page": 2}, {"page[]": 1}, {"q": []}, {"q": None}, {"q&page": 4}, []]:
+            self.assertRaises(ValueError, self.client.list_orders, 1, filters)
+        self.assertRaises(ValueError, Client().get_promotion, 1)
+        self.factory.assert_not_called()
+        self.respond({"data": []})
+        self.assertRaises(RevolutionError, self.client.get_order, 1)
+        self.respond({"error": "not_found"}, 404)
+        with self.assertRaises(RevolutionError) as caught:
+            self.client.get_stock_level(1)
+        self.assertEqual(caught.exception.status, 404)
+
     def test_event_and_duplicate(self):
         data = {"sku": "BREAD", "count": 12}
         for status, receipt in [(202, "received"), (200, "duplicate")]:

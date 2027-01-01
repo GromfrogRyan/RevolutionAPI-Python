@@ -9,7 +9,7 @@ Read shop data and submit events from Python 3.10 or later using the standard li
 Install the release from GitHub in your virtual environment. Git must have access to the repository.
 
 ```sh
-python -m pip install 'git+https://github.com/GromfrogRyan/RevolutionAPI-Python.git@v1.1.0'
+python -m pip install 'git+https://github.com/GromfrogRyan/RevolutionAPI-Python.git@v1.2.0'
 ```
 
 Check the public service first. This call never sends a key.
@@ -36,18 +36,48 @@ except RevolutionError as error:
     print(error.status, error.retry_after)
 ```
 
+## Find Records in v1.2.0
+
+Pass filters as a dictionary after the page number. The page argument still defaults to 1. Use the same client as above and replace the sample filters with values from your shop.
+
+```python
+matches = api.list_products(1, {
+    "q": "Flat White", "sku": "COFFEE-FW",
+    "classification_id": 7, "min_price_pence": 200,
+})
+if matches["data"]:
+    product = api.get_product(matches["data"][0]["id"])
+    print(product["data"]["price_pence"], "pence")
+```
+
+The API checks which filters each resource accepts. Pass raw values and let the SDK encode them. Use `per_page` to request 1–50 records and keep `page` separate from the filters. Read `data` and increment `page` while `more` is true, up to page 100000. Keep filters unchanged between pages. If `version` changes during a product or stock import, restart at page 1.
+
+With the `stock` permission, use `api.list_stock_levels(1, {"out_of_stock": True})` to find products that cannot fulfil their smallest selling option. The single stock lookup takes a product ID. Other single reads use the positive integer `id` from the matching list.
+
 ## Operations
 
-| Method | Shop Scope | Result |
-| --- | --- | --- |
-| `get_status()` | Public | Service and API version |
-| `list_products(page)` | `products` | Published offers, base prices and catalogue version |
-| `list_sales(page)` | `sales` | Paid sale lines before refund adjustments |
-| `list_transactions(page)` | `transactions` | Original paid orders including separate tips |
-| `list_recipes(page)` | `recipes` | Recipes and ingredient quantities |
-| `submit_event(event_id, event_type, data)` | `incoming` | `received` or `duplicate` |
+Each single read returns one record in `data`. Product and stock responses include the catalogue `version`. A request for a missing record or one outside the shop returns HTTP 404.
 
-Each list returns a dictionary with `data`, `page` and `more`. Start at page 1 (the default) and increment while `more` is true, up to page 100000. Each page contains up to 50 records. Restart a product import if `version` changes during paging. Prices are in integer pence.
+| List | Single Record | Shop Scope |
+| --- | --- | --- |
+| `list_products(page, filters)` | `get_product(record_id)` | `products` |
+| `list_sales(page, filters)` | `get_sale(record_id)` | `sales` |
+| `list_transactions(page, filters)` | `get_transaction(record_id)` | `transactions` |
+| `list_recipes(page, filters)` | `get_recipe(record_id)` | `recipes` |
+| `list_customers(page, filters)` | `get_customer(record_id)` | `customers` |
+| `list_stock_levels(page, filters)` | `get_stock_level(product_id)` | `stock` |
+| `list_orders(page, filters)` | `get_order(record_id)` | `orders` |
+| `list_promotions(page, filters)` | `get_promotion(record_id)` | `promotions` |
+
+`get_status()` is public. `submit_event(event_id, event_type, data)` requires `incoming` and returns a status of `received` or `duplicate`.
+
+### Read the Results
+
+- Products include published selling options, modifiers and declarations when available. Prices are in pence. A missing or null allergen declaration means unknown.
+- Sales are original paid lines before refund adjustments. Transactions cover paid orders with separate tips. Orders include item details and an optional customer ID.
+- Customer responses can include email addresses and phone numbers. Keep these private. The Ultimate plan includes customers, stock, orders and promotions by default. Shop overrides and key permissions still apply.
+- Recipes require RevolutionKitchenBook. Stock requires RevolutionInventory. A null `available_units` means no known limit.
+- Promotions require RevolutionPromotions. Check effective dates and qualifying items. Percentage values are in basis points and monetary values are in pence.
 
 ### Submit an Event
 
@@ -57,23 +87,10 @@ Use a key with **Submit to Inbox**. Leave **Workflow Event Types** blank to reco
 
 ### Handle Errors
 
-Requests go directly to `https://api.revolutionpos.co.uk/v1/` with a ten-second default socket timeout. The client never follows redirects or retries automatically. Invalid arguments raise `ValueError`. `RevolutionError` exposes optional HTTP `status` and `retry_after` in seconds. Check the key for 401, shop access and scopes for 403, and input for 422. Respect the retry delay on 429 and use backoff on 503. An interrupted event request may have been accepted.
+Requests go directly to `https://api.revolutionpos.co.uk/v1/` with a ten-second default socket timeout. The client never follows redirects or retries automatically. Invalid arguments raise `ValueError`. `RevolutionError` exposes optional HTTP `status` and `retry_after` in seconds. Check the key for 401, shop access and scopes for 403, the record ID for 404 and input for 422. Respect the retry delay on 429 and use backoff on 503. An interrupted event request may have been accepted.
 
 ## Test Locally
 
 Run `python -m unittest discover -s tests -v` from the repository root. The tests use mocked HTTPS responses and require no shop key.
 
-## New Reads in v1.1.0
-
-| Method | Endpoint | Permission |
-| --- | --- | --- |
-| `list_customers(page)` | `GET /v1/customers` | `customers` |
-| `list_stock_levels(page)` | `GET /v1/stock` | `stock` |
-| `list_orders(page)` | `GET /v1/orders` | `orders` |
-| `list_promotions(page)` | `GET /v1/promotions` | `promotions` |
-
-Ultimate includes these reads by default. Shop overrides still apply. Create a new scoped key for the permissions you need. Customers includes email and phone. Keep these values private. Orders return item summaries and an optional customer ID.
-
-Stock requires RevolutionInventory. Null available units means no known cap. Check the sold-out flag for the smallest pack and restart paging if the catalogue version changes. Promotions require RevolutionPromotions. Check the effective dates and qualifying items. Percentage values are in basis points and monetary values are in pence.
-
-[API reference and examples](https://api.revolutionpos.co.uk/docs) · [Postman collection](https://api.revolutionpos.co.uk/docs?download=postman)
+[API Reference and Examples](https://api.revolutionpos.co.uk/docs) · [Postman Collection](https://api.revolutionpos.co.uk/docs?download=postman)

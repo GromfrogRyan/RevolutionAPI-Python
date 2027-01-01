@@ -1,42 +1,74 @@
 {
   "repository": "GromfrogRyan/RevolutionAPI-Python",
   "language": "Python",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "documentation": "https://api.revolutionpos.co.uk/docs",
-  "api_version": "1.1.0",
-  "contract_sha256": "24ebad6850a940bfb4a68244154c9e2a0fd06de2d7890b2c79ffdcf87b4be1b1",
+  "api_version": "1.2.0",
+  "contract_sha256": "4997c84a6b6991b728fbbb41adfd2a0a946c67ab892f365fd9a7a8415880254d",
   "operations": {
     "listProducts": {
       "request": "GET /v1/products",
       "method": "list_products"
     },
-    "listSales": {
-      "request": "GET /v1/sales",
-      "method": "list_sales"
-    },
-    "listTransactions": {
-      "request": "GET /v1/transactions",
-      "method": "list_transactions"
-    },
-    "listRecipes": {
-      "request": "GET /v1/recipes",
-      "method": "list_recipes"
-    },
-    "listCustomers": {
-      "request": "GET /v1/customers",
-      "method": "list_customers"
+    "getProduct": {
+      "request": "GET /v1/products/{id}",
+      "method": "get_product"
     },
     "listStockLevels": {
       "request": "GET /v1/stock",
       "method": "list_stock_levels"
     },
+    "getStockLevel": {
+      "request": "GET /v1/stock/{id}",
+      "method": "get_stock_level"
+    },
+    "listSales": {
+      "request": "GET /v1/sales",
+      "method": "list_sales"
+    },
+    "getSale": {
+      "request": "GET /v1/sales/{id}",
+      "method": "get_sale"
+    },
+    "listTransactions": {
+      "request": "GET /v1/transactions",
+      "method": "list_transactions"
+    },
+    "getTransaction": {
+      "request": "GET /v1/transactions/{id}",
+      "method": "get_transaction"
+    },
+    "listRecipes": {
+      "request": "GET /v1/recipes",
+      "method": "list_recipes"
+    },
+    "getRecipe": {
+      "request": "GET /v1/recipes/{id}",
+      "method": "get_recipe"
+    },
+    "listCustomers": {
+      "request": "GET /v1/customers",
+      "method": "list_customers"
+    },
+    "getCustomer": {
+      "request": "GET /v1/customers/{id}",
+      "method": "get_customer"
+    },
     "listOrders": {
       "request": "GET /v1/orders",
       "method": "list_orders"
     },
+    "getOrder": {
+      "request": "GET /v1/orders/{id}",
+      "method": "get_order"
+    },
     "listPromotions": {
       "request": "GET /v1/promotions",
       "method": "list_promotions"
+    },
+    "getPromotion": {
+      "request": "GET /v1/promotions/{id}",
+      "method": "get_promotion"
     },
     "submitEvent": {
       "request": "POST /v1/webhooks",
