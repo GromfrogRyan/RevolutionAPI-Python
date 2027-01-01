@@ -1,0 +1,34 @@
+{
+  "repository": "GromfrogRyan/RevolutionAPI-Python",
+  "language": "Python",
+  "version": "1.0.0",
+  "documentation": "https://api.revolutionpos.co.uk/docs",
+  "api_version": "1.0.0",
+  "contract_sha256": "72d3f0ae8ef0b7bd86b42c27576c3ca8862c66f2bce07519db0250d25ff5d566",
+  "operations": {
+    "listProducts": {
+      "request": "GET /v1/products",
+      "method": "list_products"
+    },
+    "listSales": {
+      "request": "GET /v1/sales",
+      "method": "list_sales"
+    },
+    "listTransactions": {
+      "request": "GET /v1/transactions",
+      "method": "list_transactions"
+    },
+    "listRecipes": {
+      "request": "GET /v1/recipes",
+      "method": "list_recipes"
+    },
+    "submitEvent": {
+      "request": "POST /v1/webhooks",
+      "method": "submit_event"
+    },
+    "getStatus": {
+      "request": "GET /v1/status",
+      "method": "get_status"
+    }
+  }
+}

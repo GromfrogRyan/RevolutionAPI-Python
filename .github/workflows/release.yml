@@ -1,0 +1,32 @@
+name: Publish SDK Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify Tagged Contract And Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          # Only read metadata and the published contract. Never run code from the tag.
+          for file in sdk.json openapi.json; do
+            gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/$file?ref=$GITHUB_SHA" > "$file"
+          done
+          jq -e --arg repo "$GITHUB_REPOSITORY" --arg tag "$GITHUB_REF_NAME" \
+            '.repository == $repo and ("v" + .version) == $tag' sdk.json >/dev/null
+          test "$(sha256sum openapi.json | cut -d' ' -f1)" = "$(jq -r .contract_sha256 sdk.json)"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)" = "$GITHUB_SHA"
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "RevolutionAPI for $(jq -r .language sdk.json) $GITHUB_REF_NAME" \
+            --notes "Download the source archive and follow the README for setup, examples and tests. Includes the versioned OpenAPI contract and client methods for all six v1 calls. [API documentation](https://api.revolutionpos.co.uk/docs#sdks)."

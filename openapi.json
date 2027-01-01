@@ -1,0 +1,1413 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "RevolutionAPI",
+    "version": "1.0.0",
+    "description": "Each key identifies one shop. Create a key in **HQ → Integrations → RevolutionAPI** and send `Authorization: Bearer YOUR_KEY` over HTTPS. Keep keys out of URLs and browser storage.\n\nMoney is in pence. Lists use pages of 50. Keys share per-minute and daily limits, including a separate combined webhook allowance. Daily usage resets at midnight UTC. Wait for `Retry-After` on HTTP 429. Check the method and path for `not_found` on HTTP 404."
+  },
+  "servers": [
+    {
+      "url": "https://api.revolutionpos.co.uk"
+    }
+  ],
+  "security": [
+    {
+      "ShopKey": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Shop Data"
+    },
+    {
+      "name": "Webhook Inbox"
+    },
+    {
+      "name": "Service"
+    }
+  ],
+  "paths": {
+    "/v1/products": {
+      "get": {
+        "tags": [
+          "Shop Data"
+        ],
+        "summary": "Published Products",
+        "operationId": "listProducts",
+        "description": "Requires **products** on the key and shop plan. Read the latest published catalogue in catalogue order. Each price belongs to the first selling option. Restart pagination if the catalogue version changes.",
+        "x-required-scope": "products",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Up to 50 records. Increment page until more is false.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "page",
+                    "more",
+                    "version"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Product"
+                      },
+                      "maxItems": 50
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100000,
+                      "default": 1
+                    },
+                    "more": {
+                      "type": "boolean",
+                      "description": "True when another page exists."
+                    },
+                    "version": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "Published catalogue version. Null if this shop has not published a catalogue."
+                    }
+                  }
+                },
+                "example": {
+                  "data": [
+                    {
+                      "id": 42,
+                      "name": "Flat White",
+                      "sku": "COFFEE-FW",
+                      "revision": 2,
+                      "classification": "Hot Drinks",
+                      "price_pence": 245,
+                      "vat_basis_points": 2000
+                    }
+                  ],
+                  "page": 1,
+                  "more": false,
+                  "version": 3
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Insecure"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorised"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidPage"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/sales": {
+      "get": {
+        "tags": [
+          "Shop Data"
+        ],
+        "summary": "Paid Sales Lines",
+        "operationId": "listSales",
+        "description": "Requires **sales** on the key and shop plan. One line per item on a paid order, in line ID order. The amounts cover the whole line. Join to transactions using reference. Refund adjustments are excluded.",
+        "x-required-scope": "sales",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Up to 50 records. Increment page until more is false.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "page",
+                    "more"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SaleLine"
+                      },
+                      "maxItems": 50
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100000,
+                      "default": 1
+                    },
+                    "more": {
+                      "type": "boolean",
+                      "description": "True when another page exists."
+                    }
+                  }
+                },
+                "example": {
+                  "data": [
+                    {
+                      "id": 88,
+                      "reference": "TR-0810-00010001",
+                      "sold_at": "2026-10-08 11:23:05",
+                      "sku": "COFFEE-FW",
+                      "name": "Flat White",
+                      "quantity": 2,
+                      "gross_pence": 490,
+                      "net_pence": 408
+                    }
+                  ],
+                  "page": 1,
+                  "more": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Insecure"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorised"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidPage"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/transactions": {
+      "get": {
+        "tags": [
+          "Shop Data"
+        ],
+        "summary": "Paid Transactions",
+        "operationId": "listTransactions",
+        "description": "Requires **transactions** on the key and shop plan. One record per original paid order, in order ID order. Tips are separate. Refund adjustments are excluded.",
+        "x-required-scope": "transactions",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Up to 50 records. Increment page until more is false.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "page",
+                    "more"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Transaction"
+                      },
+                      "maxItems": 50
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100000,
+                      "default": 1
+                    },
+                    "more": {
+                      "type": "boolean",
+                      "description": "True when another page exists."
+                    }
+                  }
+                },
+                "example": {
+                  "data": [
+                    {
+                      "id": 37,
+                      "reference": "TR-0810-00010001",
+                      "total_pence": 490,
+                      "created_at": "2026-10-08 11:23:05",
+                      "method": "cash",
+                      "tip_pence": 0,
+                      "state": "paid"
+                    }
+                  ],
+                  "page": 1,
+                  "more": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Insecure"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorised"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidPage"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/recipes": {
+      "get": {
+        "tags": [
+          "Shop Data"
+        ],
+        "summary": "Recipes and Ingredients",
+        "operationId": "listRecipes",
+        "description": "Requires **recipes** on the key and shop plan and RevolutionKitchenBook installed at this shop. Read current recipes in recipe ID order. Ingredients follow the order saved in HQ.",
+        "x-required-scope": "recipes",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Up to 50 records. Increment page until more is false.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "page",
+                    "more"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Recipe"
+                      },
+                      "maxItems": 50
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100000,
+                      "default": 1
+                    },
+                    "more": {
+                      "type": "boolean",
+                      "description": "True when another page exists."
+                    }
+                  }
+                },
+                "example": {
+                  "data": [
+                    {
+                      "id": 4,
+                      "name": "Flat White",
+                      "revision": 2,
+                      "updated_at": "2026-10-08 07:12:00",
+                      "ingredients": [
+                        {
+                          "recipe_id": 4,
+                          "name": "Coffee",
+                          "quantity": "18.000",
+                          "unit": "g"
+                        },
+                        {
+                          "recipe_id": 4,
+                          "name": "Milk",
+                          "quantity": "125.000",
+                          "unit": "ml"
+                        }
+                      ]
+                    }
+                  ],
+                  "page": 1,
+                  "more": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Insecure"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorised"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidPage"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/webhooks": {
+      "post": {
+        "tags": [
+          "Webhook Inbox"
+        ],
+        "summary": "Submit an Event",
+        "operationId": "submitEvent",
+        "x-required-scope": "incoming",
+        "description": "Requires **incoming** and up to 16,384 bytes of JSON. The first ID per shop wins. Existing keys are inbox only. To advance a paid order, explicitly allow the exact case-sensitive event type when issuing a key, configure Add Incoming Webhook in that shop’s workflow and supply data.order_id. A receipt confirms storage. Check the outcome in Webhook Inbox. Test Mode disables this write.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IncomingEvent"
+              },
+              "examples": {
+                "inbox": {
+                  "summary": "Inbox Event",
+                  "value": {
+                    "id": "stock-01",
+                    "type": "stock.checked",
+                    "data": {
+                      "sku": "COFFEE-FW",
+                      "count": 12
+                    }
+                  }
+                },
+                "workflow": {
+                  "summary": "Matching Order Workflow",
+                  "value": {
+                    "id": "ticket-42-ready",
+                    "type": "kitchen.ready",
+                    "data": {
+                      "order_id": 42
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "New event recorded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "received"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Already received. No change made.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "duplicate"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Insecure"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorised"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidEvent"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/status": {
+      "get": {
+        "tags": [
+          "Service"
+        ],
+        "summary": "API Status",
+        "operationId": "getStatus",
+        "security": [],
+        "description": "Public availability check. No shop key or shop allowance is required. This only checks the API process.",
+        "responses": {
+          "200": {
+            "description": "The API is responding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "service",
+                    "version"
+                  ],
+                  "properties": {
+                    "service": {
+                      "type": "string",
+                      "enum": [
+                        "RevolutionAPI"
+                      ]
+                    },
+                    "version": {
+                      "type": "integer",
+                      "enum": [
+                        1
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Insecure"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    }
+  },
+  "webhooks": {
+    "salePaid": {
+      "post": {
+        "operationId": "receivePaidSale",
+        "summary": "Paid Sale Notification",
+        "security": [],
+        "description": "Requires outgoing access. Select Add Destination in HQ and choose Sale Paid for each public IPv4 HTTPS endpoint that should receive new sales. Each HTTPS destination has its own triggers and signing secret. HQ retries missing responses, HTTP 408, 425, 429 and 5xx after 1, 5 and 30 minutes. Retry-After can extend the wait up to seven days. Every attempt shares the shop quota. Retries keep the event ID and body with a fresh timestamp and signature. Process each ID once per destination and return a 2xx response for completed duplicates. Verify X-Revolution-Signature in constant time using hex HMAC-SHA256 of X-Revolution-Time, a full stop and the raw body with the displayed signing secret as text. Reject stale timestamps. Return a 2xx response within five seconds. Check delivery outcomes in HQ and use GET /v1/transactions to reconcile gaps. After the final failure, staff can retry the same event at the original destination for seven days.",
+        "parameters": [
+          {
+            "name": "X-Revolution-Time",
+            "in": "header",
+            "required": true,
+            "description": "Unix timestamp in seconds.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            }
+          },
+          {
+            "name": "X-Revolution-Signature",
+            "in": "header",
+            "required": true,
+            "description": "Hex HMAC-SHA256 of timestamp, full stop and raw request body.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SalePaid"
+              },
+              "example": {
+                "id": "sale-37",
+                "type": "sale.paid",
+                "data": {
+                  "reference": "TR-0810-00010001",
+                  "total_pence": 490,
+                  "created_at": "2026-10-08 11:23:05",
+                  "order_id": 42
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Delivery acknowledged."
+          }
+        }
+      }
+    },
+    "shopEvent": {
+      "post": {
+        "operationId": "receiveShopEvent",
+        "summary": "Selected Shop and Workflow Events",
+        "security": [],
+        "description": "In RevolutionAPI, select Add Destination and choose Webhook Triggers for each service. Each HTTPS destination has its own triggers and signing secret. HQ retries missing responses, HTTP 408, 425, 429 and 5xx after 1, 5 and 30 minutes. Retry-After can extend the wait up to seven days. Every attempt shares the shop quota. Retries keep the event ID and body with a fresh timestamp and signature. Process each ID once per destination and return a 2xx response for completed duplicates. Enable Workflow Action and add Send Webhook to a shop workflow to emit workflow.action with the chosen action code once per order and step. Check Recent Deliveries for outcomes. Verify X-Revolution-Signature in constant time using hex HMAC-SHA256 of X-Revolution-Time, a full stop and the raw body with the displayed signing secret as text. Reject stale timestamps. Return a 2xx response within five seconds. After the final failure, staff can retry the same event at the original destination for seven days.",
+        "parameters": [
+          {
+            "name": "X-Revolution-Time",
+            "in": "header",
+            "required": true,
+            "description": "Unix timestamp in seconds.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            }
+          },
+          {
+            "name": "X-Revolution-Signature",
+            "in": "header",
+            "required": true,
+            "description": "Hex HMAC-SHA256 of timestamp, full stop and raw request body.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShopEvent"
+              },
+              "examples": {
+                "sale.refunded": {
+                  "value": {
+                    "id": "event-0000000000000000000000000000000000000000000000000000000000000001",
+                    "type": "sale.refunded",
+                    "data": {
+                      "order_id": 42,
+                      "reference": "TR-100",
+                      "refund_reference": "RF-101",
+                      "amount_pence": 150
+                    }
+                  }
+                },
+                "order.created": {
+                  "value": {
+                    "id": "event-0000000000000000000000000000000000000000000000000000000000000002",
+                    "type": "order.created",
+                    "data": {
+                      "order_id": 42,
+                      "reference": "TR-100",
+                      "status": "accepted"
+                    }
+                  }
+                },
+                "order.status_changed": {
+                  "value": {
+                    "id": "event-0000000000000000000000000000000000000000000000000000000000000003",
+                    "type": "order.status_changed",
+                    "data": {
+                      "order_id": 42,
+                      "reference": "TR-100",
+                      "previous_status": "accepted",
+                      "status": "ready"
+                    }
+                  }
+                },
+                "catalogue.published": {
+                  "value": {
+                    "id": "event-0000000000000000000000000000000000000000000000000000000000000004",
+                    "type": "catalogue.published",
+                    "data": {
+                      "version": 6
+                    }
+                  }
+                },
+                "stock.changed": {
+                  "value": {
+                    "id": "event-0000000000000000000000000000000000000000000000000000000000000005",
+                    "type": "stock.changed",
+                    "data": {
+                      "lot_id": 37,
+                      "product_id": 60,
+                      "ingredient_id": null,
+                      "unit": "each",
+                      "delta_milli": -1000,
+                      "remaining_milli": 2000
+                    }
+                  }
+                },
+                "stock.out_of_stock": {
+                  "value": {
+                    "id": "event-0000000000000000000000000000000000000000000000000000000000000006",
+                    "type": "stock.out_of_stock",
+                    "data": {
+                      "product_id": 60,
+                      "available": false
+                    }
+                  }
+                },
+                "stock.back_in_stock": {
+                  "value": {
+                    "id": "event-0000000000000000000000000000000000000000000000000000000000000007",
+                    "type": "stock.back_in_stock",
+                    "data": {
+                      "product_id": 60,
+                      "available": true
+                    }
+                  }
+                },
+                "customer.created": {
+                  "value": {
+                    "id": "event-0000000000000000000000000000000000000000000000000000000000000008",
+                    "type": "customer.created",
+                    "data": {
+                      "customer_id": 22
+                    }
+                  }
+                },
+                "customer.updated": {
+                  "value": {
+                    "id": "event-0000000000000000000000000000000000000000000000000000000000000009",
+                    "type": "customer.updated",
+                    "data": {
+                      "customer_id": 22
+                    }
+                  }
+                },
+                "promotion.created": {
+                  "value": {
+                    "id": "event-000000000000000000000000000000000000000000000000000000000000000a",
+                    "type": "promotion.created",
+                    "data": {
+                      "promotion_id": 90,
+                      "active": true,
+                      "starts_on": "2027-03-01",
+                      "ends_on": null
+                    }
+                  }
+                },
+                "promotion.updated": {
+                  "value": {
+                    "id": "event-000000000000000000000000000000000000000000000000000000000000000b",
+                    "type": "promotion.updated",
+                    "data": {
+                      "promotion_id": 90,
+                      "active": false,
+                      "starts_on": "2027-03-01",
+                      "ends_on": "2027-03-04"
+                    }
+                  }
+                },
+                "purchase_order.created": {
+                  "value": {
+                    "id": "event-000000000000000000000000000000000000000000000000000000000000000c",
+                    "type": "purchase_order.created",
+                    "data": {
+                      "purchase_order_id": 77,
+                      "reference": "PO-77",
+                      "status": "open"
+                    }
+                  }
+                },
+                "purchase_order.status_changed": {
+                  "value": {
+                    "id": "event-000000000000000000000000000000000000000000000000000000000000000d",
+                    "type": "purchase_order.status_changed",
+                    "data": {
+                      "purchase_order_id": 77,
+                      "reference": "PO-77",
+                      "previous_status": "open",
+                      "status": "received"
+                    }
+                  }
+                },
+                "workflow.action": {
+                  "value": {
+                    "id": "event-000000000000000000000000000000000000000000000000000000000000000e",
+                    "type": "workflow.action",
+                    "data": {
+                      "order_id": 42,
+                      "reference": "TR-100",
+                      "step": "dispatch",
+                      "action": "collection.ready",
+                      "line_position": 0
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Delivery acknowledged."
+          }
+        }
+      }
+    },
+    "testDelivery": {
+      "post": {
+        "operationId": "receiveTestWebhook",
+        "summary": "Test Webhook",
+        "security": [],
+        "description": "Staff can choose Test Webhook in HQ to verify a single saved destination. Verify the signature with that destination’s secret and respond within five seconds. Ignore this synthetic event for business actions. It uses the same quotas and delivery rules as shop events.",
+        "parameters": [
+          {
+            "name": "X-Revolution-Time",
+            "in": "header",
+            "required": true,
+            "description": "Unix timestamp in seconds.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            }
+          },
+          {
+            "name": "X-Revolution-Signature",
+            "in": "header",
+            "required": true,
+            "description": "Hex HMAC-SHA256 of timestamp, full stop and raw request body.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "type",
+                  "data"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^test-",
+                    "example": "test-1db42943-36ea-44ac-aa72-6dec8b6d22b0"
+                  },
+                  "type": {
+                    "type": "string",
+                    "const": "webhook.test"
+                  },
+                  "data": {
+                    "type": "object",
+                    "required": [
+                      "message"
+                    ],
+                    "properties": {
+                      "message": {
+                        "type": "string",
+                        "const": "RevolutionAPI test"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Delivery acknowledged."
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "ShopKey": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Active shop key issued in HQ. Scope and plan must both allow the requested operation."
+      }
+    },
+    "parameters": {
+      "Page": {
+        "in": "query",
+        "name": "page",
+        "description": "Start at page 1. Increment while more is true.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000,
+          "default": 1
+        }
+      }
+    },
+    "schemas": {
+      "Product": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "price_pence"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "barcode": {
+            "type": "string"
+          },
+          "classification": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "price_pence": {
+            "type": "integer",
+            "description": "Amount in pence."
+          },
+          "vat_basis_points": {
+            "type": "integer",
+            "description": "VAT in basis points. 2000 means 20%."
+          }
+        }
+      },
+      "SaleLine": {
+        "type": "object",
+        "required": [
+          "id",
+          "reference",
+          "sold_at",
+          "sku",
+          "name",
+          "quantity",
+          "gross_pence",
+          "net_pence"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "reference": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sold_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "UTC timestamp, formatted as YYYY-MM-DD HH:MM:SS."
+          },
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "gross_pence": {
+            "type": "integer",
+            "description": "Amount in pence."
+          },
+          "net_pence": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Line amount excluding VAT, or null if the historical VAT rate is unknown."
+          }
+        }
+      },
+      "Transaction": {
+        "type": "object",
+        "required": [
+          "id",
+          "reference",
+          "total_pence",
+          "created_at",
+          "method",
+          "tip_pence",
+          "state"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "reference": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "total_pence": {
+            "type": "integer",
+            "description": "Amount in pence."
+          },
+          "created_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "UTC timestamp, formatted as YYYY-MM-DD HH:MM:SS."
+          },
+          "method": {
+            "type": "string"
+          },
+          "tip_pence": {
+            "type": "integer",
+            "description": "Amount in pence."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "paid"
+            ]
+          }
+        }
+      },
+      "Recipe": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "revision",
+          "updated_at",
+          "ingredients"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "UTC timestamp, formatted as YYYY-MM-DD HH:MM:SS."
+          },
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Ingredient"
+            }
+          }
+        }
+      },
+      "Ingredient": {
+        "type": "object",
+        "required": [
+          "recipe_id",
+          "name",
+          "quantity",
+          "unit"
+        ],
+        "properties": {
+          "recipe_id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Decimal ingredient quantity, which may be serialised as text."
+          },
+          "unit": {
+            "type": "string"
+          }
+        }
+      },
+      "IncomingEvent": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "data"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^[a-zA-Z0-9_.:-]+$",
+            "description": "Unique within this shop. Use the same ID when retrying an event."
+          },
+          "type": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^[a-zA-Z0-9_.:-]+$"
+          },
+          "data": {
+            "type": [
+              "object",
+              "array"
+            ],
+            "description": "Exclude secrets and personal data. For order workflows send an object containing a positive integer order_id."
+          }
+        }
+      },
+      "SalePaid": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "data"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^sale-[0-9]+$"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "sale.paid"
+            ]
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "reference",
+              "total_pence",
+              "created_at",
+              "order_id"
+            ],
+            "properties": {
+              "reference": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "total_pence": {
+                "type": "integer",
+                "description": "Amount in pence."
+              },
+              "created_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "UTC timestamp, formatted as YYYY-MM-DD HH:MM:SS."
+              },
+              "order_id": {
+                "type": "integer",
+                "description": "HQ order ID for this shop."
+              }
+            }
+          }
+        }
+      },
+      "ShopEvent": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "data"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^event-[0-9a-f]{64}$"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "sale.refunded",
+              "order.created",
+              "order.status_changed",
+              "catalogue.published",
+              "stock.changed",
+              "stock.out_of_stock",
+              "stock.back_in_stock",
+              "customer.created",
+              "customer.updated",
+              "promotion.created",
+              "promotion.updated",
+              "purchase_order.created",
+              "purchase_order.status_changed",
+              "workflow.action"
+            ]
+          },
+          "data": {
+            "type": "object",
+            "description": "Fields vary by trigger. Choose a named example to see the data for a particular event."
+          }
+        }
+      }
+    },
+    "responses": {
+      "Insecure": {
+        "description": "HTTPS is required.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "error"
+              ],
+              "properties": {
+                "error": {
+                  "type": "string",
+                  "enum": [
+                    "https_required"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "Unauthorised": {
+        "description": "Provide an active shop key in the Authorization header. Replace revoked keys in HQ.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "error"
+              ],
+              "properties": {
+                "error": {
+                  "type": "string",
+                  "enum": [
+                    "invalid_key"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "headers": {
+          "WWW-Authenticate": {
+            "schema": {
+              "type": "string",
+              "example": "Bearer"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "The shop or company has been suspended, API access is disabled, or this operation requires a different scope or plan.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "error"
+              ],
+              "properties": {
+                "error": {
+                  "type": "string",
+                  "enum": [
+                    "access_disabled",
+                    "scope_required"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Check the HTTP method, API version and path.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "error"
+              ],
+              "properties": {
+                "error": {
+                  "type": "string",
+                  "enum": [
+                    "not_found"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "InvalidPage": {
+        "description": "Use a whole page number from 1 to 100000.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "error"
+              ],
+              "properties": {
+                "error": {
+                  "type": "string",
+                  "enum": [
+                    "invalid_page"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "RateLimited": {
+        "description": "Wait for the number of seconds in Retry-After. Keys share the shop allowance. Repeated invalid keys are also limited by IP.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "error"
+              ],
+              "properties": {
+                "error": {
+                  "type": "string",
+                  "enum": [
+                    "rate_limited"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "headers": {
+          "Retry-After": {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "example": 60
+            },
+            "description": "Seconds until the next available window."
+          }
+        }
+      },
+      "Unavailable": {
+        "description": "The service could not complete the request. Retry later with backoff.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "error"
+              ],
+              "properties": {
+                "error": {
+                  "type": "string",
+                  "enum": [
+                    "temporarily_unavailable"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "InvalidEvent": {
+        "description": "Check the JSON content type, 16,384-byte request limit, event ID, type and data.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "error"
+              ],
+              "properties": {
+                "error": {
+                  "type": "string",
+                  "enum": [
+                    "expected_json_up_to_16kb",
+                    "invalid_event"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "externalDocs": {
+    "description": "Get the RevolutionAPI client SDKs on GitHub",
+    "url": "https://api.revolutionpos.co.uk/docs#sdks"
+  }
+}
