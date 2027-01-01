@@ -9,7 +9,7 @@ Read shop data and submit events from Python 3.10 or later using the standard li
 Install the release from GitHub in your virtual environment. Git must have access to the repository.
 
 ```sh
-python -m pip install 'git+https://github.com/GromfrogRyan/RevolutionAPI-Python.git@v1.0.0'
+python -m pip install 'git+https://github.com/GromfrogRyan/RevolutionAPI-Python.git@v1.1.0'
 ```
 
 Check the public service first. This call never sends a key.
@@ -62,3 +62,18 @@ Requests go directly to `https://api.revolutionpos.co.uk/v1/` with a ten-second 
 ## Test Locally
 
 Run `python -m unittest discover -s tests -v` from the repository root. The tests use mocked HTTPS responses and require no shop key.
+
+## New Reads in v1.1.0
+
+| Method | Endpoint | Permission |
+| --- | --- | --- |
+| `list_customers(page)` | `GET /v1/customers` | `customers` |
+| `list_stock_levels(page)` | `GET /v1/stock` | `stock` |
+| `list_orders(page)` | `GET /v1/orders` | `orders` |
+| `list_promotions(page)` | `GET /v1/promotions` | `promotions` |
+
+Ultimate includes these reads by default. Shop overrides still apply. Create a new scoped key for the permissions you need. Customers includes email and phone. Keep these values private. Orders return item summaries and an optional customer ID.
+
+Stock requires RevolutionInventory. Null available units means no known cap. Check the sold-out flag for the smallest pack and restart paging if the catalogue version changes. Promotions require RevolutionPromotions. Check the effective dates and qualifying items. Percentage values are in basis points and monetary values are in pence.
+
+[API reference and examples](https://api.revolutionpos.co.uk/docs) · [Postman collection](https://api.revolutionpos.co.uk/docs?download=postman)

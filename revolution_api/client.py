@@ -63,6 +63,22 @@ class Client:
         """Fetch one page of recipes with ingredients."""
         return self._list("recipes", page)
 
+    def list_customers(self, page: int = 1) -> dict[str, Any]:
+        """Fetch one page of shop customers including contact information."""
+        return self._list("customers", page)
+
+    def list_stock_levels(self, page: int = 1) -> dict[str, Any]:
+        """Fetch one page of stock levels and availability."""
+        return self._list("stock", page)
+
+    def list_orders(self, page: int = 1) -> dict[str, Any]:
+        """Fetch one page of orders and item summaries."""
+        return self._list("orders", page)
+
+    def list_promotions(self, page: int = 1) -> dict[str, Any]:
+        """Fetch one page of promotion rules and effective dates."""
+        return self._list("promotions", page)
+
     def _list(self, resource: str, page: int) -> dict[str, Any]:
         if type(page) is not int or not 1 <= page <= 100000:
             raise ValueError("Page must be an integer from 1 to 100000.")
@@ -73,7 +89,7 @@ class Client:
             or type(result.get("more")) is not bool
             or not isinstance(result.get("data"), list)
             or len(result["data"]) > 50
-            or (resource == "products" and (
+            or (resource in ("products", "stock") and (
                 "version" not in result or
                 (result["version"] is not None and type(result["version"]) is not int)
             ))

@@ -29,4 +29,4 @@ jobs:
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)" = "$GITHUB_SHA"
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "RevolutionAPI for $(jq -r .language sdk.json) $GITHUB_REF_NAME" \
-            --notes "Download the source archive and follow the README for setup, examples and tests. Includes the versioned OpenAPI contract and client methods for all six v1 calls. [API documentation](https://api.revolutionpos.co.uk/docs#sdks)."
+            --notes "Download the source archive and follow the README for setup, examples and tests. Includes the versioned OpenAPI contract and client methods for all v1 calls, including customers, stock levels, orders and promotions. [API documentation](https://api.revolutionpos.co.uk/docs#sdks)."

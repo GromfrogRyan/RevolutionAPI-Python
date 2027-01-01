@@ -32,19 +32,20 @@ class ClientTests(unittest.TestCase):
         self.assertNotIn(KEY, repr(self.client))
 
     def test_lists(self):
-        for name, page in [("products", 1), ("sales", 2), ("transactions", 3), ("recipes", 100000)]:
+        for name, page in [("products", 1), ("sales", 2), ("transactions", 3), ("recipes", 100000),
+                           ("customers", 2), ("stock", 2), ("orders", 2), ("promotions", 2)]:
             result = {"page": page, "more": True, "data": []}
-            if name == "products":
+            if name in ("products", "stock"):
                 result["version"] = None
             self.respond(result)
-            method = getattr(self.client, "list_" + name)
+            method = getattr(self.client, "list_stock_levels" if name == "stock" else "list_" + name)
             self.assertEqual(method() if page == 1 else method(page), result)
             self.factory.assert_called_with("api.revolutionpos.co.uk", timeout=3)
             self.connection.request.assert_called_with(
                 "GET", f"/v1/{name}?page={page}", None,
                 {"Accept": "application/json", "Authorization": "Bearer " + KEY}
             )
-        self.assertEqual(self.connection.close.call_count, 4)
+        self.assertEqual(self.connection.close.call_count, 8)
 
     def test_event_and_duplicate(self):
         data = {"sku": "BREAD", "count": 12}

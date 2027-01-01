@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "RevolutionAPI",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "description": "Each key identifies one shop. Create a key in **HQ → Integrations → RevolutionAPI** and send `Authorization: Bearer YOUR_KEY` over HTTPS. Keep keys out of URLs and browser storage.\n\nMoney is in pence. Lists use pages of 50. Keys share per-minute and daily limits, including a separate combined webhook allowance. Daily usage resets at midnight UTC. Wait for `Retry-After` on HTTP 429. Check the method and path for `not_found` on HTTP 404."
   },
   "servers": [
@@ -359,6 +359,367 @@
                           "unit": "ml"
                         }
                       ]
+                    }
+                  ],
+                  "page": 1,
+                  "more": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Insecure"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorised"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidPage"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/customers": {
+      "get": {
+        "tags": [
+          "Shop Data"
+        ],
+        "summary": "Customers",
+        "operationId": "listCustomers",
+        "description": "Requires **customers** on the key and shop plan. Customer records in ID order, including names, email addresses and phone numbers. Restrict this permission to trusted applications. Keep contact details out of logs.",
+        "x-required-scope": "customers",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Up to 50 records. Increment page until more is false.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "page",
+                    "more"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Customer"
+                      },
+                      "maxItems": 50
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100000,
+                      "default": 1
+                    },
+                    "more": {
+                      "type": "boolean",
+                      "description": "True when another page exists."
+                    }
+                  }
+                },
+                "example": {
+                  "data": [
+                    {
+                      "id": 32,
+                      "name": "Example Customer",
+                      "email": "customer@example.com",
+                      "phone": "+44 1632 960123",
+                      "updated_at": "2026-10-08 10:21:00"
+                    }
+                  ],
+                  "page": 1,
+                  "more": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Insecure"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorised"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidPage"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/stock": {
+      "get": {
+        "tags": [
+          "Shop Data"
+        ],
+        "summary": "Stock Levels",
+        "operationId": "listStockLevels",
+        "description": "Requires **stock** on the key and shop plan. Requires RevolutionInventory. Live availability of published products in catalogue order, including zero stock. Expired or recalled lots are excluded. Null means no known cap. Restart pagination if the catalogue version changes. Quantities can change between requests.",
+        "x-required-scope": "stock",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Up to 50 records. Increment page until more is false.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "page",
+                    "more",
+                    "version"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/StockLevel"
+                      },
+                      "maxItems": 50
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100000,
+                      "default": 1
+                    },
+                    "more": {
+                      "type": "boolean",
+                      "description": "True when another page exists."
+                    },
+                    "version": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "Published catalogue version. Null if this shop has not published a catalogue."
+                    }
+                  }
+                },
+                "example": {
+                  "data": [
+                    {
+                      "product_id": 24,
+                      "sku": "COFFEE-FW",
+                      "name": "Flat White",
+                      "tracked": true,
+                      "available_units": 6,
+                      "minimum_units": 1,
+                      "out_of_stock": false
+                    }
+                  ],
+                  "page": 1,
+                  "more": false,
+                  "version": 7
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Insecure"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorised"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidPage"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/orders": {
+      "get": {
+        "tags": [
+          "Shop Data"
+        ],
+        "summary": "Orders",
+        "operationId": "listOrders",
+        "description": "Requires **orders** on the key and shop plan. Orders in ID order, including current fulfilment state and item summaries. Excludes kitchen preparation tickets, workflow test runs and automatic demo orders. No customer contact details, staff names, free-text notes or payment details.",
+        "x-required-scope": "orders",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Up to 50 records. Increment page until more is false.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "page",
+                    "more"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Order"
+                      },
+                      "maxItems": 50
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100000,
+                      "default": 1
+                    },
+                    "more": {
+                      "type": "boolean",
+                      "description": "True when another page exists."
+                    }
+                  }
+                },
+                "example": {
+                  "data": [
+                    {
+                      "id": 88,
+                      "reference": "TR-0810-00010001",
+                      "source": "pos",
+                      "state": "ready",
+                      "customer_id": 32,
+                      "total_pence": 490,
+                      "created_at": "2026-10-08 11:23:05",
+                      "updated_at": "2026-10-08 11:25:00",
+                      "items": [
+                        {
+                          "product_id": 24,
+                          "name": "Flat White",
+                          "quantity": 2
+                        }
+                      ]
+                    }
+                  ],
+                  "page": 1,
+                  "more": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Insecure"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorised"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidPage"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/promotions": {
+      "get": {
+        "tags": [
+          "Shop Data"
+        ],
+        "summary": "Promotions",
+        "operationId": "listPromotions",
+        "description": "Requires **promotions** on the key and shop plan. Requires RevolutionPromotions. All promotion rules in ID order, including upcoming, ended and disabled offers. Check in_effect for the inclusive UK date window, then apply product, classification, selling option and minimum quantity conditions.",
+        "x-required-scope": "promotions",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Up to 50 records. Increment page until more is false.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "page",
+                    "more"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Promotion"
+                      },
+                      "maxItems": 50
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100000,
+                      "default": 1
+                    },
+                    "more": {
+                      "type": "boolean",
+                      "description": "True when another page exists."
+                    }
+                  }
+                },
+                "example": {
+                  "data": [
+                    {
+                      "id": 18,
+                      "name": "Autumn Coffee",
+                      "kind": "percent",
+                      "value": 1250,
+                      "minimum": 1,
+                      "product_id": 24,
+                      "classification_id": null,
+                      "selling_option": null,
+                      "starts_on": "2026-10-01",
+                      "ends_on": "2026-10-31",
+                      "active": true,
+                      "in_effect": true,
+                      "updated_at": "2026-10-01 08:00:00"
                     }
                   ],
                   "page": 1,
@@ -1211,6 +1572,268 @@
           "data": {
             "type": "object",
             "description": "Fields vary by trigger. Choose a named example to see the data for a particular event."
+          }
+        }
+      },
+      "Customer": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "email",
+          "phone",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "UTC timestamp in YYYY-MM-DD HH:MM:SS format when recorded."
+          }
+        }
+      },
+      "StockLevel": {
+        "type": "object",
+        "required": [
+          "product_id",
+          "sku",
+          "name",
+          "tracked",
+          "available_units",
+          "minimum_units",
+          "out_of_stock"
+        ],
+        "properties": {
+          "product_id": {
+            "type": "integer"
+          },
+          "sku": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "tracked": {
+            "type": "boolean",
+            "description": "Whether retail inventory is tracked. Manual limits also apply to untracked products."
+          },
+          "available_units": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Whole units available now after reservations, Node allocations and temporary limits. Null means no known limit."
+          },
+          "minimum_units": {
+            "type": "integer",
+            "description": "Units needed for the smallest published selling option."
+          },
+          "out_of_stock": {
+            "type": "boolean",
+            "description": "True if there are too few units for the smallest selling option."
+          }
+        }
+      },
+      "OrderItem": {
+        "type": "object",
+        "required": [
+          "product_id",
+          "name",
+          "quantity"
+        ],
+        "properties": {
+          "product_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quantity": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        }
+      },
+      "Order": {
+        "type": "object",
+        "required": [
+          "id",
+          "reference",
+          "source",
+          "state",
+          "customer_id",
+          "total_pence",
+          "created_at",
+          "updated_at",
+          "items"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "reference": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "description": "Current order workflow state, which can be customised per shop."
+          },
+          "customer_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Customer ID in this shop, or null. Contact details require the separate customers permission."
+          },
+          "total_pence": {
+            "type": "integer",
+            "description": "Order total in pence. Use transactions to check paid orders."
+          },
+          "created_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "UTC timestamp in YYYY-MM-DD HH:MM:SS format when recorded."
+          },
+          "updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "UTC timestamp in YYYY-MM-DD HH:MM:SS format when recorded."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderItem"
+            }
+          }
+        }
+      },
+      "Promotion": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "value",
+          "minimum",
+          "product_id",
+          "classification_id",
+          "selling_option",
+          "starts_on",
+          "ends_on",
+          "active",
+          "in_effect",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "percent",
+              "fixed",
+              "bundle"
+            ]
+          },
+          "value": {
+            "type": "integer",
+            "description": "Basis points for percent (1250 = 12.5%). Pence for fixed discounts or the total multi-buy price."
+          },
+          "minimum": {
+            "type": "integer",
+            "description": "Minimum qualifying quantity."
+          },
+          "product_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "classification_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "selling_option": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "starts_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "First day inclusive, or null for no start date."
+          },
+          "ends_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Last day inclusive, or null for no end date."
+          },
+          "active": {
+            "type": "boolean",
+            "description": "Whether the promotion is enabled, independently of dates."
+          },
+          "in_effect": {
+            "type": "boolean",
+            "description": "Enabled and within its date window in Europe/London. Basket and product conditions still apply."
+          },
+          "updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "UTC timestamp in YYYY-MM-DD HH:MM:SS format when recorded."
           }
         }
       }
